@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#30291d">
+  <title>Spitfire — Operação Deserto</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+  </script>
+</head>
+<body>
+  <div id="scene"></div>
+  <div class="vignette"></div>
+  <header>
+    <div class="brand"><span class="brand-symbol">✳</span><div>SPITFIRE<span>EGITO · OPERAÇÃO DESERTO</span></div></div>
+    <div class="mission"><span class="live-dot"></span> OPERAÇÃO DESERTO <span class="mission-separator">/</span> <span id="phase">COMBATE</span></div>
+    <button id="help-button" class="icon-button" title="Controles (H)">? <span>CONTROLES</span></button>
+  </header>
+  <div class="top-info"><span>SUPERMARINE SPITFIRE</span><span id="camera-label">CÂMERA EXTERNA</span></div>
+  <div id="landing-guide"><span class="guide-symbol">⌖</span><span id="guide-text">BASE MAIS PRÓXIMA</span><small id="distance">—</small></div>
+  <div id="reticle"><i></i><span></span><i></i></div>
+  <div id="target-lock" class="hidden"><span id="target-lock-label">TRAVANDO</span></div>
+  <div class="combat-hud"><span>TIROS <b>∞</b></span><span>MÍSSEIS <b id="missiles">6</b><small>/ 6</small></span><span>ALVOS <b id="kills">0 / 26</b></span><small id="weapon-status">CLIQUE ESQ. / ESPAÇO · TIROS ∞ &nbsp; CLIQUE DIR. / M · MÍSSIL</small></div>
+  <aside class="telemetry left-telemetry">
+    <div class="metric"><span>VELOCIDADE</span><div><b id="speed">0</b><small>km/h</small></div><div class="scale"><i id="speed-bar"></i></div></div>
+    <div class="metric"><span>POTÊNCIA</span><div><b id="power">65</b><small>%</small></div><div class="scale"><i id="power-bar"></i></div></div>
+    <div class="submetric"><span>FLAPS</span><b id="flaps">RECOLHIDOS</b></div>
+    <div class="submetric"><span>TREM</span><b id="gear">BAIXADO</b></div>
+    <div class="submetric"><span>COMBUSTÍVEL</span><b><span id="fuel">100</span>%</b></div>
+  </aside>
+  <aside class="telemetry right-telemetry">
+    <div class="metric"><span>ALTURA DO SOLO</span><div><b id="altitude">0</b><small>m</small></div><div class="scale"><i id="altitude-bar"></i></div></div>
+    <div class="metric"><span>VELOC. VERTICAL</span><div><b id="vertical">0</b><small>ft/min</small></div></div>
+    <div class="submetric"><span>RUMO</span><b id="heading">000°</b></div>
+    <div class="submetric"><span>TERRENO</span><b>DESERTO</b></div>
+  </aside>
+  <div class="map-panel"><span>MAPA TÁTICO <small>N ↑</small></span><svg id="tactical-map" viewBox="-7000 -7000 14000 14000" aria-label="Mapa com pistas, alvos e posição do avião"><g id="map-objects"></g></svg><small>▰ PISTAS &nbsp; <em>●</em> ALVOS &nbsp; ▲ VOCÊ</small><b id="base-name">BASE GIZÉ</b></div>
+  <div id="warning" aria-live="polite"></div>
+  <div id="toast" aria-live="polite"></div>
+  <footer>
+    <div class="flight-status"><span class="live-dot"></span><span id="status">EM VOO</span><small id="wind">VENTO 250° / 7 km/h</small></div>
+    <div class="quick-controls"><span><kbd>W S</kbd> ARFAGEM</span><span><kbd>A D</kbd> ROLAGEM</span><span><kbd>ESPAÇO</kbd> TIROS</span><span><kbd>M</kbd> MÍSSIL</span><button id="camera-button"><kbd>C</kbd> CÂMERA</button><button id="mute-button" class="icon-button" title="Silenciar / ativar áudio">🔊</button></div>
+    <button id="pause-button" class="icon-button" title="Pausar (Esc)">Ⅱ</button>
+  </footer>
+  <section id="help-panel" class="panel hidden">
+    <button id="close-help" class="close-button" aria-label="Fechar">×</button>
+    <div class="eyebrow">MANUAL DE VOO / 01</div><h2>Você tem o controle.</h2>
+    <p>Explore o deserto egípcio e destrua os tanques e caminhões marcados em vermelho. As duas pistas no mapa permitem pousar, reabastecer e voltar ao combate.</p>
+    <div class="control-row"><span>Baixar / levantar o nariz</span><kbd>W / S ou ↑ / ↓</kbd></div>
+    <div class="control-row"><span>Inclinar para esquerda / direita</span><kbd>A / D ou ← / →</kbd></div>
+    <div class="control-row"><span>Leme esquerdo / direito</span><kbd>Q / E</kbd></div>
+    <div class="control-row"><span>Girar na pista, inclusive parado</span><kbd>Q / E ou A / D</kbd></div>
+    <div class="control-row"><span>Aumentar / reduzir potência</span><kbd>Shift / Ctrl, + / − ou Scroll</kbd></div>
+    <div class="control-row"><span>Alternar câmera (externa / cockpit)</span><kbd>C</kbd></div>
+    <div class="control-row"><span>Olhar ao redor no cockpit</span><kbd>Arrastar botão do meio</kbd></div>
+    <div class="control-row"><span>Trem de pouso / flaps</span><kbd>G / F</kbd></div>
+    <div class="control-row"><span>Metralhadoras ilimitadas (segurar)</span><kbd>Botão esq. / Espaço</kbd></div>
+    <div class="control-row"><span>Lançar míssil (6 disponíveis)</span><kbd>Botão dir. / M</kbd></div>
+    <div class="control-row"><span>Frear na pista</span><kbd>B</kbd></div>
+    <div class="control-row"><span>Pausar / reiniciar missão</span><kbd>Esc / R</kbd></div>
+    <div class="tip">Mísseis: mantenha um veículo na mira até aparecer TRAVADO. Para pousar: G baixa o trem, F ajusta os flaps; reduza a potência com Ctrl e alinhe com a pista a 160–220 km/h (sem flaps, abaixo de 240 km/h o avião começa a perder altitude). W baixa o nariz para iniciar a descida; perto do solo, pequenos toques em S suavizam o pouso. Mantenha a descida abaixo de 4,5 m/s. Após tocar, segure B e reduza a potência para menos de 12%. Parado por 8 segundos, o avião recebe combustível e seis mísseis. Para decolar, solte B, aumente a potência com Shift e puxe o nariz com S acima de 160 km/h.</div>
+    <small class="manual-note">Cenário fictício com o Spitfire preservado. Gire em solo com Q / E ou A / D. R reinicia a missão, os alvos e os recursos.</small>
+  </section>
+  <section id="welcome" class="modal">
+    <div class="modal-card"><div class="eyebrow">EGITO · OPERAÇÃO DESERTO</div><h1>Asas sobre<br>a areia.<br><em>Alvos à vista.</em></h1><p>Pirâmides no horizonte, comboios no deserto. Pilote o Spitfire, ataque e retorne a uma das duas bases para reabastecer.</p><button id="start-button" class="primary-button">INICIAR MISSÃO <span>↗</span></button><div class="welcome-keys"><span><kbd>WASD</kbd> VOO</span><span><kbd>ESPAÇO</kbd> TIROS ∞</span><span><kbd>M</kbd> 6 MÍSSEIS</span><span><kbd>C</kbd> COCKPIT</span></div><small>Shift / Ctrl: potência · G / F: trem e flaps · H: manual</small></div>
+  </section>
+  <section id="result" class="modal hidden"><div class="modal-card"><div class="eyebrow" id="result-label">RELATÓRIO DE VOO</div><h2 id="result-title"></h2><p id="result-description"></p><button id="restart-button" class="primary-button">REINICIAR MISSÃO <span>↗</span></button><button id="continue-button" class="secondary-button hidden">CONTINUAR NA BASE</button></div></section>
+  <div id="loading">PREPARANDO AERONAVE…</div>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
