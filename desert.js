@@ -585,7 +585,14 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
           target.velocity.set(Math.cos(angle) * radius * airPatrolRate,
             Math.cos(angle * 2 + target.phase) * 24 * 2 * airPatrolRate,
             -Math.sin(angle) * radius * airPatrolRate);
-          target.model.rotation.set(0, Math.atan2(-Math.cos(angle), Math.sin(angle)), -.16);
+          // A inclinação das asas acompanha a aceleração da curva e o nariz acompanha a subida.
+          const horizontalSpeed = radius * airPatrolRate;
+          const bank = Math.atan(horizontalSpeed * airPatrolRate / 9.8);
+          const blend = 1 - Math.exp(-dt * 3);
+          target.model.rotation.set(
+            Math.atan2(target.velocity.y, horizontalSpeed),
+            Math.atan2(-Math.cos(angle), Math.sin(angle)),
+            THREE.MathUtils.lerp(target.model.rotation.z, bank, blend), 'YXZ');
           const propeller = target.model.children[target.model.userData.propellerIndex];
           if (propeller) propeller.rotation.z += dt * 90;
         } else if (target.moving) {
@@ -604,9 +611,13 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
           target.model.position.y -= .5 * 9.8 * dt * dt;
           target.velocity.y -= 9.8 * dt;
           const horizontalSpeed = Math.hypot(target.velocity.x, target.velocity.z);
-          target.model.rotation.set(Math.atan2(target.velocity.y, horizontalSpeed),
+          const fallBlend = 1 - Math.exp(-dt * 2.5);
+          // O corpo gira lentamente ao redor do eixo longitudinal durante a queda.
+          const fallRoll = target.model.rotation.z + dt * .98;
+          target.model.rotation.set(
+            THREE.MathUtils.lerp(target.model.rotation.x, Math.atan2(target.velocity.y, horizontalSpeed), fallBlend),
             Math.atan2(-target.velocity.x, -target.velocity.z),
-            target.model.rotation.z + dt * .35);
+            fallRoll, 'YXZ');
           const ground = desert.groundAt(target.model.position) + 1;
           if (target.model.position.y <= ground) {
             target.model.position.y = ground;
