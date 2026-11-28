@@ -50,3 +50,14 @@ header,.top-info,.telemetry,footer{text-shadow:0 1px 3px #382b18,0 0 10px #382b1
 .telemetry .metric small,.telemetry .submetric span{opacity:1}
 .telemetry .scale{background:#493d3033}
 .telemetry .scale i{background:#806342}
+/* A seleção permanece acessível também em telas baixas. */
+.header-actions{display:flex;gap:8px;align-items:center}
+#welcome .modal-card{max-height:calc(100vh - 30px);overflow:auto}
+.mission-select{border:0;padding:0;margin:0 0 18px}
+.mission-select legend{font-size:9px;letter-spacing:2px;color:var(--accent);margin-bottom:9px}
+.mission-select label{display:flex;align-items:flex-start;gap:10px;padding:10px;margin-bottom:6px;border:1px solid #e2e8cf40;cursor:pointer}
+.mission-select label:has(input:checked){border-color:var(--accent);background:#f2d08a18}
+.mission-select input{accent-color:#f2d08a;margin:2px 0 0}
+.mission-select b,.mission-select small{display:block}
+.mission-select b{font-size:10px;letter-spacing:1px}
+.mission-select small{font-size:10px;line-height:1.5;color:#d1d8cc;margin-top:3px}

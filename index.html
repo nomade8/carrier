@@ -16,7 +16,7 @@
   <header>
     <div class="brand"><span class="brand-symbol">✳</span><div>SPITFIRE<span>EGITO · OPERAÇÃO DESERTO</span></div></div>
     <div class="mission"><span class="live-dot"></span> OPERAÇÃO DESERTO <span class="mission-separator">/</span> <span id="phase">COMBATE</span></div>
-    <button id="help-button" class="icon-button" title="Controles (H)">? <span>CONTROLES</span></button>
+    <div class="header-actions"><button id="mission-button" class="icon-button" title="Escolher missão">MISSÕES</button><button id="help-button" class="icon-button" title="Controles (H)">? <span>CONTROLES</span></button></div>
   </header>
   <div class="top-info"><span>SUPERMARINE SPITFIRE</span><span id="camera-label">CÂMERA EXTERNA</span></div>
   <div id="landing-guide"><span class="guide-symbol">⌖</span><span id="guide-text">BASE MAIS PRÓXIMA</span><small id="distance">—</small></div>
@@ -47,7 +47,7 @@
   <section id="help-panel" class="panel hidden">
     <button id="close-help" class="close-button" aria-label="Fechar">×</button>
     <div class="eyebrow">MANUAL DE VOO / 01</div><h2>Você tem o controle.</h2>
-    <p>Explore o deserto egípcio e destrua os tanques e caminhões marcados em vermelho. As duas pistas no mapa permitem pousar, reabastecer e voltar ao combate.</p>
+    <p>Escolha entre atacar veículos terrestres ou derrubar aviões inimigos. Os alvos aparecem em vermelho no mapa. As duas pistas permitem pousar e reabastecer.</p>
     <div class="control-row"><span>Baixar / levantar o nariz</span><kbd>W / S ou ↑ / ↓</kbd></div>
     <div class="control-row"><span>Inclinar para esquerda / direita</span><kbd>A / D ou ← / →</kbd></div>
     <div class="control-row"><span>Leme esquerdo / direito</span><kbd>Q / E</kbd></div>
@@ -60,13 +60,13 @@
     <div class="control-row"><span>Lançar míssil (6 disponíveis)</span><kbd>Botão dir. / M</kbd></div>
     <div class="control-row"><span>Frear na pista</span><kbd>B</kbd></div>
     <div class="control-row"><span>Pausar / reiniciar missão</span><kbd>Esc / R</kbd></div>
-    <div class="tip">Mísseis: mantenha um veículo na mira até aparecer TRAVADO. Para pousar: G baixa o trem, F ajusta os flaps; reduza a potência com Ctrl e alinhe com a pista a 160–220 km/h (sem flaps, abaixo de 240 km/h o avião começa a perder altitude). W baixa o nariz para iniciar a descida; perto do solo, pequenos toques em S suavizam o pouso. Mantenha a descida abaixo de 4,5 m/s. Após tocar, segure B e reduza a potência para menos de 12%. Parado por 8 segundos, o avião recebe combustível e seis mísseis. Para decolar, solte B, aumente a potência com Shift e puxe o nariz com S acima de 160 km/h.</div>
+    <div class="tip">Mísseis: mantenha um alvo na mira até aparecer TRAVADO. Para pousar: G baixa o trem, F ajusta os flaps; reduza a potência com Ctrl e alinhe com a pista a 160–220 km/h (sem flaps, abaixo de 240 km/h o avião começa a perder altitude). W baixa o nariz para iniciar a descida; perto do solo, pequenos toques em S suavizam o pouso. Mantenha a descida abaixo de 4,5 m/s. Após tocar, segure B e reduza a potência para menos de 12%. Parado por 8 segundos, o avião recebe combustível e seis mísseis. Para decolar, solte B, aumente a potência com Shift e puxe o nariz com S acima de 160 km/h.</div>
     <small class="manual-note">Cenário fictício com o Spitfire preservado. Gire em solo com Q / E ou A / D. R reinicia a missão, os alvos e os recursos.</small>
   </section>
   <section id="welcome" class="modal">
-    <div class="modal-card"><div class="eyebrow">EGITO · OPERAÇÃO DESERTO</div><h1>Asas sobre<br>a areia.<br><em>Alvos à vista.</em></h1><p>Pirâmides no horizonte, comboios no deserto. Pilote o Spitfire, ataque e retorne a uma das duas bases para reabastecer.</p><button id="start-button" class="primary-button">INICIAR MISSÃO <span>↗</span></button><div class="welcome-keys"><span><kbd>WASD</kbd> VOO</span><span><kbd>ESPAÇO</kbd> TIROS ∞</span><span><kbd>M</kbd> 6 MÍSSEIS</span><span><kbd>C</kbd> COCKPIT</span></div><small>Shift / Ctrl: potência · G / F: trem e flaps · H: manual</small></div>
+    <div class="modal-card"><div class="eyebrow">EGITO · OPERAÇÃO DESERTO</div><h1>Asas sobre<br>a areia.<br><em>Alvos à vista.</em></h1><p>Escolha sua missão e pilote o Spitfire sobre o deserto.</p><fieldset class="mission-select"><legend>ESCOLHA A MISSÃO</legend><label><input type="radio" name="mission" value="ground" checked><span><b>ATAQUE TERRESTRE</b><small>Destrua 26 tanques e caminhões, incluindo patrulhas móveis.</small></span></label><label><input type="radio" name="mission" value="air"><span><b>COMBATE AÉREO</b><small>Derrube 6 aviões inimigos em patrulha.</small></span></label></fieldset><button id="start-button" class="primary-button">INICIAR MISSÃO <span>↗</span></button><div class="welcome-keys"><span><kbd>WASD</kbd> VOO</span><span><kbd>ESPAÇO</kbd> TIROS ∞</span><span><kbd>M</kbd> 6 MÍSSEIS</span><span><kbd>C</kbd> COCKPIT</span></div><small>Shift / Ctrl: potência · G / F: trem e flaps · H: manual</small></div>
   </section>
-  <section id="result" class="modal hidden"><div class="modal-card"><div class="eyebrow" id="result-label">RELATÓRIO DE VOO</div><h2 id="result-title"></h2><p id="result-description"></p><button id="restart-button" class="primary-button">REINICIAR MISSÃO <span>↗</span></button><button id="continue-button" class="secondary-button hidden">CONTINUAR NA BASE</button></div></section>
+  <section id="result" class="modal hidden"><div class="modal-card"><div class="eyebrow" id="result-label">RELATÓRIO DE VOO</div><h2 id="result-title"></h2><p id="result-description"></p><button id="restart-button" class="primary-button">REINICIAR MISSÃO <span>↗</span></button><button id="continue-button" class="secondary-button hidden">CONTINUAR VOANDO</button><button id="result-missions" class="secondary-button">ESCOLHER MISSÃO</button></div></section>
   <div id="loading">PREPARANDO AERONAVE…</div>
   <script type="module" src="./game.js"></script>
 </body>

@@ -766,7 +766,29 @@ for (const side of [-1, 1]) {
 // Bases terrestres, pirâmides e veículos substituem todo o cenário naval.
 const helpers = { box, mesh, rod, mat, materials, makeCanvasTex, makeGlowSprite };
 const desert = createDesert(scene, helpers);
-const combat = createCombat(scene, aircraft, desert, helpers, notify, audio);
+// Os inimigos usam a mesma geometria externa, com pintura própria e sem cockpit interno.
+function createEnemyAircraft() {
+  const model = aircraft.clone();
+  const clonedCockpit = model.children[aircraft.children.indexOf(cockpit)];
+  const clonedGear = model.children[aircraft.children.indexOf(landingGear)];
+  const clonedPropeller = model.children[aircraft.children.indexOf(propeller)];
+  model.remove(clonedCockpit, clonedGear);
+  model.userData.propellerIndex = model.children.indexOf(clonedPropeller);
+  const enemyCamo = materials.camo.clone();
+  enemyCamo.map = null;
+  enemyCamo.color.setHex(0x8b5145);
+  const enemyOlive = materials.olive.clone();
+  enemyOlive.color.setHex(0x684039);
+  const enemyUnderside = materials.underside.clone();
+  enemyUnderside.color.setHex(0x9a897b);
+  model.traverse(object => {
+    if (object.material === materials.camo) object.material = enemyCamo;
+    else if (object.material === materials.olive) object.material = enemyOlive;
+    else if (object.material === materials.underside) object.material = enemyUnderside;
+  });
+  return model;
+}
+const combat = createCombat(scene, aircraft, desert, helpers, notify, audio, createEnemyAircraft);
 
 // ---------------------------------------------------------------------------
 // Partículas reutilizáveis: fumaça de pneu + rastros de condensação nas asas
@@ -878,7 +900,7 @@ const state = {
   control: new THREE.Vector3(), compression: 0, compressionVelocity: 0,
   impactTime: -100, impactStrength: 0, smokeTime: 0,
   groundSpeed: 0, groundDeceleration: 0, runway: null, buffet: 0,
-  fuel: 100, missiles: 6, serviceTime: 0, serviced: false
+  fuel: 100, missiles: 6, serviceTime: 0, serviced: false, mission: 'ground', missionReported: false
 };
 
 // Olhar livre do piloto no cockpit (arrastar com botão do meio) e disparo no mouse
@@ -914,12 +936,12 @@ function reset() {
     touchdown: 0, touchdownReported: false, compression: 0, compressionVelocity: 0,
     impactTime: -100, impactStrength: 0,
     smokeTime: 0, groundSpeed: 0, groundDeceleration: 0, runway: null, buffet: 0,
-    fuel: 100, missiles: 6, serviceTime: 0, serviced: false, airspeed: 95, load: 1, time: 0
+    fuel: 100, missiles: 6, serviceTime: 0, serviced: false, airspeed: 95, load: 1, time: 0, missionReported: false
   });
   look.yaw = look.pitch = look.targetYaw = look.targetPitch = 0;
   for (const particle of tireSmoke) particle.object.visible = false;
   for (const t of wingTrails) t.sprite.visible = false;
-  combat.reset();
+  combat.reset(state.mission);
   landingGear.position.y = 0;
   landingGear.visible = false;
   cameraReady = false; resultOpen = false; accumulator = 0; keys.clear(); mouseFire = false;
@@ -931,10 +953,10 @@ reset();
 function showResult(success, reason) {
   resultOpen = true;
   $('result').classList.remove('hidden');
-  $('result-label').textContent = success ? 'OPERAÇÃO DESERTO / POUSO CONFIRMADO' : 'RELATÓRIO DE VOO / MISSÃO ENCERRADA';
-  $('result-title').textContent = success ? 'De volta à base.' : 'Aeronave perdida.';
+  $('result-label').textContent = success ? 'OPERAÇÃO DESERTO / OBJETIVO CONCLUÍDO' : 'RELATÓRIO DE VOO / MISSÃO ENCERRADA';
+  $('result-title').textContent = success ? 'Missão cumprida.' : 'Aeronave perdida.';
   $('result-description').textContent = success
-    ? 'Pare na pista com B e reduza a potência para reabastecer. Use Shift e S para decolar novamente.'
+    ? 'Todos os alvos foram destruídos. Continue voando ou escolha outra missão.'
     : reason;
   $('continue-button').classList.toggle('hidden', !success);
 }
@@ -1023,9 +1045,21 @@ renderer.domElement.addEventListener('wheel', (e) => {
   state.throttle = clamp(state.throttle - Math.sign(e.deltaY) * 0.05, 0, 1);
 }, { passive: false });
 
-$('start-button').onclick = () => { audio.init(); state.started = true; state.paused = false; $('welcome').classList.add('hidden'); notify('CLIQUE ESQ. / ESPAÇO: TIROS · CLIQUE DIR. / M: MÍSSIL · SCROLL: POTÊNCIA'); };
+$('start-button').onclick = () => {
+  audio.init();
+  state.mission = document.querySelector('input[name="mission"]:checked').value;
+  state.started = true;
+  reset();
+  $('welcome').classList.add('hidden');
+  notify(state.mission === 'air' ? 'MISSÃO AÉREA · DERRUBE OS AVIÕES INIMIGOS' : 'MISSÃO TERRESTRE · DESTRUA TANQUES E CAMINHÕES');
+};
 $('restart-button').onclick = reset;
-$('continue-button').onclick = () => { $('result').classList.add('hidden'); resultOpen = false; };
+$('continue-button').onclick = () => { $('result').classList.add('hidden'); resultOpen = false; state.paused = false; };
+$('mission-button').onclick = () => {
+  state.started = false; state.paused = true; resultOpen = false; keys.clear(); mouseFire = false;
+  $('result').classList.add('hidden'); $('help-panel').classList.add('hidden'); $('welcome').classList.remove('hidden');
+};
+$('result-missions').onclick = () => $('mission-button').click();
 $('camera-button').onclick = switchCamera;
 $('pause-button').onclick = togglePause;
 $('mute-button').onclick = () => {
@@ -1043,6 +1077,11 @@ function simulate(dt) {
   updateSmoke(dt);
   updateWingTrails(dt);
   combat.update(dt, state, !!down('Space') || mouseFire);
+  if (!state.missionReported && combat.targets.length && combat.destroyed === combat.targets.length && !combat.falling) {
+    state.missionReported = true; state.paused = true; keys.clear(); mouseFire = false;
+    showResult(true);
+    return;
+  }
 
   // Interpolação suave dos comandos de voo (firme e sem tremulação)
   const controlBlend = 1 - Math.exp(-dt / .035);
@@ -1468,7 +1507,7 @@ function updateHUD() {
   }
   if (combat.destroyed === combat.targets.length && !state.grounded) guide = 'TODOS OS ALVOS DESTRUÍDOS · RETORNE À BASE';
   $('guide-text').textContent = guide;
-  $('phase').textContent = state.grounded ? 'NA BASE' : state.gear ? 'POUSO' : 'COMBATE';
+  $('phase').textContent = state.grounded ? 'NA BASE' : state.gear ? 'POUSO' : state.mission === 'air' ? 'COMBATE AÉREO' : 'COMBATE TERRESTRE';
   $('status').textContent = state.crashed ? 'VOO ENCERRADO' : state.paused ? 'PAUSADO' : state.grounded ? 'EM SOLO' : 'EM VOO';
   $('weapon-status').textContent = combat.locked ? 'ALVO TRAVADO · CLIQUE DIR. OU M' : combat.lock ? 'MANTENHA O ALVO NA MIRA' : 'CLIQUE ESQ. / ESPAÇO · TIROS ∞     CLIQUE DIR. / M · MÍSSIL';
   let warning = '';

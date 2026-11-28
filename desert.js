@@ -248,9 +248,11 @@ export function createDesert(scene, helpers) {
 }
 
 // Projéteis e explosões usam reservas reutilizáveis para evitar acúmulo de objetos.
-export function createCombat(scene, aircraft, desert, helpers, notify, audio) {
+export function createCombat(scene, aircraft, desert, helpers, notify, audio, createEnemyAircraft) {
   const { box, mesh, rod, mat, materials, makeCanvasTex, makeGlowSprite } = helpers;
   const targets = [];
+  const groundTargets = [], airTargets = [];
+  const airPatrolRate = .15;
   // Escala ampliada dos veículos para melhor leitura visual e mira em voo.
   const vehicleScale = 2.3;
   const smokeTex = makeCanvasTex(128, 128, (ctx, w, h) => {
@@ -350,8 +352,19 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio) {
     const shadow = mesh(vehicleShadowGeo, desert.contactMaterial, scene, x, model.position.y + .06, z, false);
     shadow.rotation.y = model.rotation.y;
     shadow.scale.setScalar(vehicleScale);
-    targets.push({ model, tank, marker, shadow, health: tank ? 100 : 55, maxHealth: tank ? 100 : 55, alive: true, origin: model.position.clone(), yaw, phase: i, radius: (tank ? 4.6 : 4) * vehicleScale, center: new THREE.Vector3(), smolder: 0, smolderAccum: 0 });
+    groundTargets.push({ model, tank, marker, shadow, moving: i % 2 === 0, health: tank ? 100 : 55, maxHealth: tank ? 100 : 55, alive: true, origin: model.position.clone(), yaw, phase: i, radius: (tank ? 4.6 : 4) * vehicleScale, center: new THREE.Vector3(), smolder: 0, smolderAccum: 0 });
   }
+  // Cada patrulha aérea descreve uma órbita independente sobre o deserto.
+  for (let i = 0; i < 6; i++) {
+    const model = createEnemyAircraft();
+    const origin = new THREE.Vector3(i < 3 ? 300 : -1700, 220 + (i % 3) * 85, i < 3 ? -450 : -2200);
+    model.position.copy(origin);
+    scene.add(model);
+    const marker = makeGlowSprite(0xff5c35, 4, model, 0, 3, 0);
+    marker.material.opacity = .7;
+    airTargets.push({ model, marker, air: true, health: 90, maxHealth: 90, alive: true, origin, yaw: 0, phase: i, radius: 7, center: new THREE.Vector3(), smolder: 0, smolderAccum: 0, velocity: new THREE.Vector3(), impacted: false });
+  }
+  targets.push(...groundTargets);
   // O rastro luminoso segue atrás da bala sem alterar velocidade ou dano.
   const bulletGeo = new THREE.BoxGeometry(.24, .24, 26);
   bulletGeo.translate(0, 0, 13);
@@ -477,7 +490,7 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio) {
     // Clarão principal + segunda onda luminosa
     effect(pos, 38 * intensity, 0.24, 0xfff3c4, 0, 1.5, 0);
     effect(pos, 26 * intensity, 0.75, 0xff7b24, 0, 6, 0);
-    spawnShockwave(pos, 42 * intensity, 0.48);
+    if (pos.y - desert.groundAt(pos) < 20) spawnShockwave(pos, 42 * intensity, 0.48);
     // Bolas de fogo em camadas subindo e expandindo
     const fireCount = Math.round(6 * intensity);
     for (let i = 0; i < fireCount; i++) {
@@ -505,16 +518,17 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio) {
     target.marker.visible = false;
     target.smolder = 18;
     target.smolderAccum = 0;
-    target.model.scale.y = vehicleScale * .72;
-    target.model.rotation.z = (target.phase % 2 ? 1 : -1) * 0.12;
-    target.model.rotation.x = 0.07;
-    target.model.traverse(object => {
-      if (!object.isMesh) return;
-      object.material = materials.black;
+    if (!target.air) {
+      target.model.scale.y = vehicleScale * .72;
+      target.model.rotation.z = (target.phase % 2 ? 1 : -1) * 0.12;
+      target.model.rotation.x = 0.07;
+    } else target.impacted = false;
+    if (!target.air) target.model.traverse(object => {
+      if (object.isMesh) object.material = materials.black;
     });
     blastExplosion(target.center, target.tank ? 1.25 : 0.95);
     if (audio && listenerPos) audio.playExplosion(target.center.distanceTo(listenerPos), target.tank ? 1.3 : 1.05);
-    notify(`${target.tank ? 'TANQUE' : 'CAMINHÃO'} DESTRUÍDO · ${destroyed}/${targets.length}`);
+    notify(`${target.air ? 'AVIÃO ABATIDO' : target.tank ? 'TANQUE DESTRUÍDO' : 'CAMINHÃO DESTRUÍDO'} · ${destroyed}/${targets.length}`);
   }
   function explode(position, listenerPos) {
     blastExplosion(position, 0.85);
@@ -561,13 +575,53 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio) {
     missileTimer = Math.max(0, missileTimer - dt);
     for (const target of targets) {
       if (target.alive) {
-        const patrol = Math.sin(state.time * .022 + target.phase * 1.7) * 32;
-        target.model.position.x = target.origin.x - Math.sin(target.yaw) * patrol;
-        target.model.position.z = target.origin.z - Math.cos(target.yaw) * patrol;
-        target.model.position.y = desert.heightAt(target.model.position.x, target.model.position.z);
+        if (target.air) {
+          const angle = state.time * airPatrolRate + target.phase * Math.PI * 2 / 3;
+          const radius = 570 + (target.phase % 3) * 100;
+          target.model.position.set(target.origin.x + Math.sin(angle) * radius,
+            target.origin.y + Math.sin(angle * 2 + target.phase) * 24,
+            target.origin.z + Math.cos(angle) * radius);
+          // A velocidade tangente da patrulha é conservada quando o avião é abatido.
+          target.velocity.set(Math.cos(angle) * radius * airPatrolRate,
+            Math.cos(angle * 2 + target.phase) * 24 * 2 * airPatrolRate,
+            -Math.sin(angle) * radius * airPatrolRate);
+          target.model.rotation.set(0, Math.atan2(-Math.cos(angle), Math.sin(angle)), -.16);
+          const propeller = target.model.children[target.model.userData.propellerIndex];
+          if (propeller) propeller.rotation.z += dt * 90;
+        } else if (target.moving) {
+          const angle = state.time * .045 + target.phase * 1.7;
+          const patrol = Math.sin(angle) * 150;
+          target.model.position.x = target.origin.x - Math.sin(target.yaw) * patrol;
+          target.model.position.z = target.origin.z - Math.cos(target.yaw) * patrol;
+          target.model.position.y = desert.heightAt(target.model.position.x, target.model.position.z);
+          target.model.rotation.y = target.yaw + (Math.cos(angle) < 0 ? Math.PI : 0);
+        }
         target.marker.material.opacity = .4 + Math.sin(state.time * 3 + target.phase) * .18;
-      } else if (target.smolder > 0) {
-        target.smolder -= dt;
+      } else if (target.smolder > 0 || (target.air && !target.impacted)) {
+        if (target.air && !target.impacted) {
+          // A gravidade curva a trajetória sem interromper o deslocamento horizontal.
+          target.model.position.addScaledVector(target.velocity, dt);
+          target.model.position.y -= .5 * 9.8 * dt * dt;
+          target.velocity.y -= 9.8 * dt;
+          const horizontalSpeed = Math.hypot(target.velocity.x, target.velocity.z);
+          target.model.rotation.set(Math.atan2(target.velocity.y, horizontalSpeed),
+            Math.atan2(-target.velocity.x, -target.velocity.z),
+            target.model.rotation.z + dt * .35);
+          const ground = desert.groundAt(target.model.position) + 1;
+          if (target.model.position.y <= ground) {
+            target.model.position.y = ground;
+            target.impacted = true;
+            target.velocity.set(0, 0, 0);
+            target.smolder = 18;
+            // A pintura queimada aparece somente depois do impacto com o solo.
+            target.model.traverse(object => {
+              if (object.isMesh) object.material = materials.black;
+            });
+            blastExplosion(target.model.position, 1.2);
+            if (audio) audio.playExplosion(target.model.position.distanceTo(state.position), 1.3);
+          }
+        }
+        target.smolder = Math.max(0, target.smolder - dt);
         target.smolderAccum += dt;
         if (target.smolderAccum >= 0.35) {
           target.smolderAccum = 0;
@@ -576,12 +630,15 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio) {
           if (target.smolder > 6 && Math.random() < 0.55) effect(smokePos, 6.5, 0.3, 0xff7e24, 0, 3.5, 0);
         }
       }
-      target.center.copy(target.model.position).add(new THREE.Vector3(0, 1.7 * vehicleScale, 0));
-      target.shadow.position.copy(target.model.position);
-      target.shadow.position.y += .06;
-      const groundNormal = new THREE.Vector3(desert.heightAt(target.model.position.x - 2, target.model.position.z) - desert.heightAt(target.model.position.x + 2, target.model.position.z), 4, desert.heightAt(target.model.position.x, target.model.position.z - 2) - desert.heightAt(target.model.position.x, target.model.position.z + 2)).normalize();
-      target.shadow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), groundNormal);
-      target.shadow.rotateY(target.model.rotation.y);
+      target.center.copy(target.model.position);
+      if (!target.air) target.center.y += 1.7 * vehicleScale;
+      if (target.shadow) {
+        target.shadow.position.copy(target.model.position);
+        target.shadow.position.y += .06;
+        const groundNormal = new THREE.Vector3(desert.heightAt(target.model.position.x - 2, target.model.position.z) - desert.heightAt(target.model.position.x + 2, target.model.position.z), 4, desert.heightAt(target.model.position.x, target.model.position.z - 2) - desert.heightAt(target.model.position.x, target.model.position.z + 2)).normalize();
+        target.shadow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), groundNormal);
+        target.shadow.rotateY(target.model.rotation.y);
+      }
     }
     direction.set(0, 0, -1).applyQuaternion(state.quaternion);
     let candidate = null, bestDot = .98;
@@ -693,17 +750,23 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio) {
     }
     missiles.forEach((model, i) => { model.visible = i < state.missiles; });
   }
-  function reset() {
+  function reset(mission = 'ground') {
     destroyed = 0; shotTimer = missileTimer = lockTime = 0; lockTarget = null;
-    for (const target of targets) {
-      target.alive = true; target.health = target.maxHealth; target.model.scale.setScalar(vehicleScale);
+    targets.splice(0, targets.length, ...(mission === 'air' ? airTargets : groundTargets));
+    for (const target of [...groundTargets, ...airTargets]) {
+      const active = targets.includes(target);
+      target.model.visible = active;
+      if (target.shadow) target.shadow.visible = active;
+      target.alive = true; target.health = target.maxHealth; target.model.scale.setScalar(target.air ? 1 : vehicleScale);
       target.model.rotation.set(0, target.yaw, 0);
-      target.smolder = 0; target.smolderAccum = 0;
+      target.smolder = 0; target.smolderAccum = 0; target.impacted = false;
+      if (target.velocity) target.velocity.set(0, 0, 0);
       target.model.position.copy(target.origin); target.marker.visible = true;
       target.model.traverse(object => {
         if (object.isMesh && object.material === materials.black && object.userData.originalMaterial) object.material = object.userData.originalMaterial;
       });
-      target.center.copy(target.model.position).add(new THREE.Vector3(0, 1.7 * vehicleScale, 0));
+      target.center.copy(target.model.position);
+      if (!target.air) target.center.y += 1.7 * vehicleScale;
     }
     for (const p of projectiles) p.object.visible = false;
     for (const e of effects) e.sprite.visible = false;
@@ -713,7 +776,7 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio) {
     for (const flash of muzzle) flash.visible = false;
     for (const missile of missiles) missile.visible = true;
   }
-  for (const target of targets) target.model.traverse(object => { if (object.isMesh) object.userData.originalMaterial = object.material; });
+  for (const target of [...groundTargets, ...airTargets]) target.model.traverse(object => { if (object.isMesh) object.userData.originalMaterial = object.material; });
   return {
     update, launch, reset, targets, gunVelocity,
     // Uma largura mínima aparente mantém os traçantes legíveis no cockpit.
@@ -725,8 +788,9 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio) {
       }
     },
     get destroyed() { return destroyed; },
+    get falling() { return targets.some(t => t.air && !t.alive && !t.impacted); },
     get lock() { return lockTarget; },
     get locked() { return !!lockTarget && lockTime >= .65; },
-    hitsVehicle(position) { return targets.some(t => t.center.distanceTo(position) < t.radius + 2); }
+    hitsVehicle(position) { return targets.some(t => (!t.air || t.alive) && t.center.distanceTo(position) < t.radius + 2); }
   };
 }
