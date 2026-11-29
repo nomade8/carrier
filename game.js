@@ -568,6 +568,12 @@ const noseViews = noseMeshes.map(object => {
   for (let i = 0; i < positions.count; i++) {
     point.fromBufferAttribute(positions, i).applyMatrix4(object.matrix);
     point.y -= cockpitNoseDrop * THREE.MathUtils.smoothstep(-point.z, .7, 4.3);
+    // Abre espaço para o painel sem modificar a fuselagem da visão externa.
+    if (object.geometry === fuselage && point.y > .32) {
+      const opening = THREE.MathUtils.smoothstep(point.z, -2.4, -1.1)
+        * (1 - THREE.MathUtils.smoothstep(point.z, 1.1, 2.5));
+      point.y -= (point.y - .32) * opening;
+    }
     point.applyMatrix4(inverse);
     positions.setXYZ(i, point.x, point.y, point.z);
   }

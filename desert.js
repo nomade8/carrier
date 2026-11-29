@@ -426,7 +426,7 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
     target.origin.copy(model.position);
     bombers.push(target);
   }
-  targets.push(...groundTargets, ...bombers);
+  targets.push(...groundTargets);
   // O rastro luminoso segue atrás da bala sem alterar velocidade ou dano.
   const bulletGeo = new THREE.BoxGeometry(.24, .24, 26);
   bulletGeo.translate(0, 0, 13);
@@ -946,7 +946,7 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
   function reset(mission = 'ground') {
     destroyed = 0; shotTimer = missileTimer = lockTime = 0; lockTarget = null;
     playerPositionReady = false; hitNoticeTime = -10;
-    targets.splice(0, targets.length, ...(mission === 'air' ? airTargets : groundTargets), ...bombers);
+    targets.splice(0, targets.length, ...(mission === 'air' ? [...airTargets, ...bombers] : groundTargets));
     for (const target of [...groundTargets, ...airTargets, ...bombers]) {
       const active = targets.includes(target);
       target.model.visible = active;
