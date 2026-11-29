@@ -953,10 +953,10 @@ reset();
 function showResult(success, reason) {
   resultOpen = true;
   $('result').classList.remove('hidden');
-  $('result-label').textContent = success ? 'OPERAÇÃO DESERTO / OBJETIVO CONCLUÍDO' : 'RELATÓRIO DE VOO / MISSÃO ENCERRADA';
-  $('result-title').textContent = success ? 'Missão cumprida.' : 'Aeronave perdida.';
+  $('result-label').textContent = success ? 'DESERT OPERATION / OBJECTIVE COMPLETE' : 'FLIGHT REPORT / MISSION ENDED';
+  $('result-title').textContent = success ? 'Mission accomplished.' : 'Aircraft lost.';
   $('result-description').textContent = success
-    ? 'Todos os alvos foram destruídos e você voltou à base. Combustível e mísseis repostos. Continue o combate para enfrentar uma nova onda ou escolha outra missão.'
+    ? 'All targets were destroyed and you returned to base. Fuel and missiles replenished. Continue combat to face a new wave or choose another mission.'
     : reason;
   $('continue-button').classList.toggle('hidden', !success);
 }
@@ -969,7 +969,7 @@ function togglePause() {
   if (!state.started || state.crashed || resultOpen) return;
   state.paused = !state.paused;
   keys.clear(); mouseFire = false; $('pause-button').textContent = state.paused ? '▶' : 'Ⅱ';
-  notify(state.paused ? 'VOO PAUSADO · ESC PARA CONTINUAR' : 'VOO RETOMADO');
+  notify(state.paused ? 'FLIGHT PAUSED · ESC TO RESUME' : 'FLIGHT RESUMED');
 }
 function switchCamera() {
   state.camera = 1 - state.camera;
@@ -978,7 +978,7 @@ function switchCamera() {
   camera.fov = state.camera ? 72 : 56;
   camera.updateProjectionMatrix();
   document.body.classList.toggle('cockpit-mode', state.camera === 1);
-  $('camera-label').textContent = state.camera ? 'CÂMERA DO COCKPIT' : 'CÂMERA EXTERNA';
+  $('camera-label').textContent = state.camera ? 'COCKPIT VIEW' : 'EXTERNAL VIEW';
 }
 
 // Eventos de teclado e mouse (olhar livre no cockpit)
@@ -991,10 +991,10 @@ window.addEventListener('keydown', (event) => {
     case 'KeyC': switchCamera(); break;
     case 'KeyM': combat.launch(state); break;
     case 'KeyG':
-      if (!state.grounded && !state.paused) { state.gear = !state.gear; notify(state.gear ? 'TREM DE POUSO BAIXADO' : 'TREM DE POUSO RECOLHIDO'); }
+      if (!state.grounded && !state.paused) { state.gear = !state.gear; notify(state.gear ? 'LANDING GEAR DOWN' : 'LANDING GEAR UP'); }
       break;
     case 'KeyF':
-      if (!state.paused) { state.flaps = (state.flaps + 1) % 3; notify(['FLAPS RECOLHIDOS', 'FLAPS DE APROXIMAÇÃO · 15°', 'FLAPS DE POUSO · 35°'][state.flaps]); }
+      if (!state.paused) { state.flaps = (state.flaps + 1) % 3; notify(['FLAPS UP', 'APPROACH FLAPS · 15°', 'LANDING FLAPS · 35°'][state.flaps]); }
       break;
     case 'KeyR': reset(); break;
     case 'KeyH': $('help-panel').classList.toggle('hidden'); break;
@@ -1051,7 +1051,7 @@ $('start-button').onclick = () => {
   state.started = true;
   reset();
   $('welcome').classList.add('hidden');
-  notify(state.mission === 'air' ? 'MISSÃO AÉREA · DERRUBE OS AVIÕES INIMIGOS' : 'MISSÃO TERRESTRE · DESTRUA TANQUES E CAMINHÕES');
+  notify(state.mission === 'air' ? 'AIR COMBAT · SHOOT DOWN ENEMY AIRCRAFT' : 'GROUND ATTACK · DESTROY TANKS AND TRUCKS');
 };
 $('restart-button').onclick = reset;
 $('continue-button').onclick = () => {
@@ -1061,7 +1061,7 @@ $('continue-button').onclick = () => {
   state.missionReported = false; state.objectiveCleared = false;
   keys.clear(); mouseFire = false;
   $('result').classList.add('hidden'); resultOpen = false; state.paused = false;
-  notify('NOVA ONDA DE INIMIGOS · SHIFT + S PARA DECOLAR');
+  notify('NEW ENEMY WAVE · SHIFT + S TO TAKE OFF');
 };
 $('mission-button').onclick = () => {
   state.started = false; state.paused = true; resultOpen = false; keys.clear(); mouseFire = false;
@@ -1074,7 +1074,7 @@ $('mute-button').onclick = () => {
   audio.init();
   const isMuted = audio.toggleMute();
   $('mute-button').textContent = isMuted ? '🔇' : '🔊';
-  notify(isMuted ? 'ÁUDIO SILENCIADO' : 'ÁUDIO ATIVADO');
+  notify(isMuted ? 'AUDIO MUTED' : 'AUDIO UNMUTED');
 };
 $('help-button').onclick = () => $('help-panel').classList.toggle('hidden');
 $('close-help').onclick = () => $('help-panel').classList.add('hidden');
@@ -1086,7 +1086,7 @@ function updateMissionProgress() {
     state.objectiveCleared = true;
     // O serviço de uma visita anterior não conclui o retorno desta missão.
     state.serviceTime = 0; state.serviced = false;
-    notify('ALVOS ELIMINADOS · POUSE NA BASE E REABASTEÇA PARA CONTINUAR');
+    notify('TARGETS ELIMINATED · LAND AT BASE AND REFUEL TO CONTINUE');
   }
   if (!state.grounded || !state.serviced || state.velocity.length() >= .8 || state.throttle >= .12) return false;
   state.missionReported = true; state.paused = true; keys.clear(); mouseFire = false;
@@ -1223,22 +1223,22 @@ function simulate(dt) {
       state.grounded = false; state.landed = false; state.velocity.y = 2;
       state.position.y += .35; state.compression = 0;
       state.runway = null; state.touchdownReported = false; state.serviceTime = 0; state.serviced = false;
-      notify('DECOLAGEM · G RECOLHE O TREM · F RECOLHE OS FLAPS');
+      notify('TAKEOFF · G TO RAISE GEAR · F TO RAISE FLAPS');
       return;
     }
     if (!desert.runwayAt(state.position, 3)) {
-      crash('O avião saiu da pista. Mantenha o alinhamento e use B para frear antes da cabeceira.');
+      crash('The aircraft left the runway. Stay aligned and press B to brake before the runway ends.');
       return;
     }
     if (speedNext < .8 && state.throttle < .12) {
       state.velocity.set(0, 0, 0);
       if (!state.serviced) {
-        if (state.serviceTime === 0) notify('REABASTECENDO COMBUSTÍVEL E MÍSSEIS · AGUARDE 8 s');
+        if (state.serviceTime === 0) notify('REFUELING AND REARMING · WAIT 8 s');
         state.serviceTime += dt;
         state.fuel = Math.min(100, state.fuel + dt * 13);
         if (state.serviceTime >= 8) {
           state.fuel = 100; state.missiles = 6; state.serviced = true; state.landed = true;
-          notify('PRONTO · Q/E OU A/D PARA GIRAR · SHIFT + S PARA DECOLAR');
+          notify('READY · Q/E OR A/D TO TURN · SHIFT + S TO TAKE OFF');
         }
       } else state.fuel = 100;
     } else { state.serviceTime = 0; state.serviced = false; }
@@ -1286,10 +1286,10 @@ function simulate(dt) {
     const relativeSpeed = state.velocity.length();
     const alignment = Math.abs(Math.sin(rotation.y - runway.yaw));
     if (!state.gear || state.gearVisual < 0.85) {
-      crash('Pouso sem trem de pouso. Pressione G antes de tocar a pista.');
+      crash('Landing gear was not lowered. Press G before touchdown.');
       return;
     } else if (sink > 4.5 || Math.abs(rotation.z) > .23 || rotation.x < -.14 || rotation.x > .38 || alignment > .3 || relativeSpeed > 65) {
-      crash('Pouso fora dos limites: alinhe as asas, reduza para 160–220 km/h e mantenha a descida abaixo de 4,5 m/s.');
+      crash('Unsafe landing: level your wings, slow to 160–220 km/h, and keep your descent rate below 4.5 m/s.');
       return;
     }
     state.grounded = true;
@@ -1302,13 +1302,13 @@ function simulate(dt) {
     state.groundSpeed = Math.hypot(state.velocity.x, state.velocity.z);
     state.smokeTime = .18; emitTireSmoke(9);
     state.velocity.y = 0;
-    notify('POUSO CONFIRMADO · B PARA FREAR · CTRL PARA REDUZIR POTÊNCIA');
+    notify('TOUCHDOWN CONFIRMED · B TO BRAKE · CTRL TO REDUCE THROTTLE');
   } else if (state.position.y < desert.groundAt(state.position) + (state.gear ? 1.8 : .7)) {
-    crash('Impacto no deserto. Use uma das pistas marcadas para pousar e reabastecer.');
+    crash('You crashed in the desert. Use a marked runway to land and refuel.');
   } else if (desert.hitsStructure(state.position) || combat.hitsVehicle(state.position)) {
-    crash('O avião colidiu com uma estrutura ou veículo. Recupere altitude após o ataque.');
+    crash('The aircraft hit a structure or vehicle. Gain altitude after your attack.');
   } else if (Math.abs(state.position.x) > 13500 || Math.abs(state.position.z) > 13500) {
-    crash('Você saiu da área de operações de 28 × 28 km. Retorne às bases antes do limite do deserto.');
+    crash('You left the 28 × 28 km operational area. Return to base before reaching the desert boundary.');
   }
 }
 
@@ -1468,7 +1468,7 @@ function updateVisuals(dt) {
     $('target-lock').style.top = `${(-point.y * .5 + .5) * innerHeight}px`;
     $('target-lock').classList.toggle('hidden', point.z > 1 || Math.abs(point.x) > 1 || Math.abs(point.y) > 1);
     $('target-lock').classList.toggle('locked', combat.locked);
-    $('target-lock-label').textContent = combat.locked ? 'TRAVADO · M / DIR.' : 'TRAVANDO';
+    $('target-lock-label').textContent = combat.locked ? 'LOCKED · M / RIGHT CLICK' : 'LOCKING';
   } else $('target-lock').classList.add('hidden');
 
   // O sol acompanha o avião para manter sombras próximas e estáveis.
@@ -1502,8 +1502,8 @@ function updateHUD() {
   const vertical = Math.round(state.velocity.y * 196.85 / 10) * 10;
   $('vertical').textContent = vertical > 0 ? `+${vertical}` : vertical;
   $('heading').textContent = `${String(Math.round((THREE.MathUtils.radToDeg(-rotation.y) + 360) % 360)).padStart(3, '0')}°`;
-  $('flaps').textContent = ['RECOLHIDOS', '15° · APROX.', '35° · POUSO'][state.flaps];
-  $('gear').textContent = state.gear ? 'BAIXADO' : 'RECOLHIDO';
+  $('flaps').textContent = ['UP', '15° · APPROACH', '35° · LANDING'][state.flaps];
+  $('gear').textContent = state.gear ? 'DOWN' : 'UP';
   $('gear').style.color = state.gear ? '#e5dd9c' : '';
   $('speed-bar').style.width = `${clamp(speed / 600 * 100, 0, 100)}%`;
   $('power-bar').style.width = `${state.throttle * 100}%`;
@@ -1513,31 +1513,31 @@ function updateHUD() {
   $('missiles').textContent = state.missiles;
   $('kills').textContent = `${combat.destroyed} / ${combat.targets.length}`;
   $('base-name').textContent = base.name;
-  let guide = `${base.name} · BASE MAIS PRÓXIMA`;
-  if (state.grounded) guide = state.serviced ? 'Q/E OU A/D PARA GIRAR · SHIFT + S PARA DECOLAR'
-    : state.serviceTime > 0 ? `REABASTECENDO · ${Math.min(100, Math.round(state.serviceTime / 8 * 100))}%`
-      : 'B PARA PARAR · CTRL ATÉ POTÊNCIA < 12%';
+  let guide = `${base.name} · NEAREST BASE`;
+  if (state.grounded) guide = state.serviced ? 'Q/E OR A/D TO TURN · SHIFT + S TO TAKE OFF'
+    : state.serviceTime > 0 ? `REFUELING · ${Math.min(100, Math.round(state.serviceTime / 8 * 100))}%`
+      : 'B TO STOP · CTRL UNTIL THROTTLE < 12%';
   else if (state.gear && distance < 3000) {
     const targetY = 2 + Math.max(0, Math.abs(rel.z) - base.length / 2 + 200) * .065;
-    guide = speed > 220 ? 'REDUZA PARA 160–220 km/h · CTRL · F PARA FLAPS 35°'
-      : Math.abs(rel.x) > 28 ? 'ALINHE COM O EIXO DA PISTA'
-        : state.position.y > targetY + 20 ? 'ACIMA DA RAMPA · REDUZA ALTITUDE'
-          : state.position.y < targetY - 14 ? 'ABAIXO DA RAMPA · SUBA' : 'NA RAMPA · 160–220 km/h · B APÓS O TOQUE';
+    guide = speed > 220 ? 'SLOW TO 160–220 km/h · CTRL · F FOR 35° FLAPS'
+      : Math.abs(rel.x) > 28 ? 'ALIGN WITH THE RUNWAY CENTERLINE'
+        : state.position.y > targetY + 20 ? 'ABOVE GLIDE PATH · DESCEND'
+          : state.position.y < targetY - 14 ? 'BELOW GLIDE PATH · CLIMB' : 'ON GLIDE PATH · 160–220 km/h · B AFTER TOUCHDOWN';
   }
-  if (combat.destroyed === combat.targets.length && !state.grounded) guide = 'TODOS OS ALVOS DESTRUÍDOS · RETORNE À BASE';
+  if (combat.destroyed === combat.targets.length && !state.grounded) guide = 'ALL TARGETS DESTROYED · RETURN TO BASE';
   $('guide-text').textContent = guide;
-  $('phase').textContent = state.grounded ? 'NA BASE' : state.gear ? 'POUSO' : state.mission === 'air' ? 'COMBATE AÉREO' : 'COMBATE TERRESTRE';
-  $('status').textContent = state.crashed ? 'VOO ENCERRADO' : state.paused ? 'PAUSADO' : state.grounded ? 'EM SOLO' : 'EM VOO';
-  $('weapon-status').textContent = combat.locked ? 'ALVO TRAVADO · CLIQUE DIR. OU M' : combat.lock ? 'MANTENHA O ALVO NA MIRA' : 'CLIQUE ESQ. / ESPAÇO · TIROS ∞     CLIQUE DIR. / M · MÍSSIL';
+  $('phase').textContent = state.grounded ? 'AT BASE' : state.gear ? 'LANDING' : state.mission === 'air' ? 'AIR COMBAT' : 'GROUND COMBAT';
+  $('status').textContent = state.crashed ? 'FLIGHT ENDED' : state.paused ? 'PAUSED' : state.grounded ? 'ON GROUND' : 'AIRBORNE';
+  $('weapon-status').textContent = combat.locked ? 'TARGET LOCKED · RIGHT CLICK OR M' : combat.lock ? 'KEEP TARGET IN SIGHTS' : 'LEFT CLICK / SPACE · GUNS ∞     RIGHT CLICK / M · MISSILE';
   let warning = '';
   if (!state.grounded && !state.crashed) {
-    if (state.fuel <= 0) warning = 'SEM COMBUSTÍVEL · PLANE ATÉ UMA PISTA';
-    else if (state.alpha > .295 || (state.flaps === 0 && speed <= 185) || (state.flaps > 0 && speed <= 145)) warning = 'ESTOL · BAIXE O NARIZ E AUMENTE A POTÊNCIA';
-    else if (state.flaps === 0 && speed <= 240) warning = 'VELOCIDADE BAIXA (≤ 240 km/h) · PERDENDO ALTITUDE';
-    else if (state.position.y < desert.groundAt(state.position) + 17 && !state.gear) warning = 'BAIXA ALTITUDE · RECUPERE O VOO';
-    else if (state.fuel < 20) warning = 'COMBUSTÍVEL BAIXO · RETORNE À BASE';
-    else if (state.gear && distance < 800 && speed > 245) warning = 'VELOCIDADE ALTA · REDUZA A POTÊNCIA';
-    else if (Math.abs(state.position.x) > 12000 || Math.abs(state.position.z) > 12000) warning = 'LIMITE DO DESERTO · RETORNE À ÁREA DE OPERAÇÕES';
+    if (state.fuel <= 0) warning = 'OUT OF FUEL · GLIDE TO A RUNWAY';
+    else if (state.alpha > .295 || (state.flaps === 0 && speed <= 185) || (state.flaps > 0 && speed <= 145)) warning = 'STALL · LOWER NOSE AND INCREASE THROTTLE';
+    else if (state.flaps === 0 && speed <= 240) warning = 'LOW AIRSPEED (≤ 240 km/h) · LOSING ALTITUDE';
+    else if (state.position.y < desert.groundAt(state.position) + 17 && !state.gear) warning = 'LOW ALTITUDE · PULL UP';
+    else if (state.fuel < 20) warning = 'LOW FUEL · RETURN TO BASE';
+    else if (state.gear && distance < 800 && speed > 245) warning = 'HIGH AIRSPEED · REDUCE THROTTLE';
+    else if (Math.abs(state.position.x) > 12000 || Math.abs(state.position.z) > 12000) warning = 'DESERT BOUNDARY · RETURN TO OPERATIONAL AREA';
   }
   $('warning').textContent = warning;
   const mapScale = 7000;

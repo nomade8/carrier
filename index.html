@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en-US">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#30291d">
-  <title>Spitfire — Operação Deserto</title>
+  <title>Spitfire — Desert Operation</title>
   <link rel="stylesheet" href="./style.css">
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
@@ -14,60 +14,60 @@
   <div id="scene"></div>
   <div class="vignette"></div>
   <header>
-    <div class="brand"><span class="brand-symbol">✳</span><div>SPITFIRE<span>EGITO · OPERAÇÃO DESERTO</span></div></div>
-    <div class="mission"><span class="live-dot"></span> OPERAÇÃO DESERTO <span class="mission-separator">/</span> <span id="phase">COMBATE</span></div>
-    <div class="header-actions"><button id="mission-button" class="icon-button" title="Escolher missão">MISSÕES</button><button id="help-button" class="icon-button" title="Controles (H)">? <span>CONTROLES</span></button></div>
+    <div class="brand"><span class="brand-symbol">✳</span><div>SPITFIRE<span>EGYPT · DESERT OPERATION</span></div></div>
+    <div class="mission"><span class="live-dot"></span> DESERT OPERATION <span class="mission-separator">/</span> <span id="phase">COMBAT</span></div>
+    <div class="header-actions"><button id="mission-button" class="icon-button" title="Choose a mission">MISSIONS</button><button id="help-button" class="icon-button" title="Controls (H)">? <span>CONTROLS</span></button></div>
   </header>
-  <div class="top-info"><span>SUPERMARINE SPITFIRE</span><span id="camera-label">CÂMERA EXTERNA</span></div>
-  <div id="landing-guide"><span class="guide-symbol">⌖</span><span id="guide-text">BASE MAIS PRÓXIMA</span><small id="distance">—</small></div>
+  <div class="top-info"><span>SUPERMARINE SPITFIRE</span><span id="camera-label">EXTERNAL VIEW</span></div>
+  <div id="landing-guide"><span class="guide-symbol">⌖</span><span id="guide-text">NEAREST BASE</span><small id="distance">—</small></div>
   <div id="reticle"><i></i><span></span><i></i></div>
-  <div id="target-lock" class="hidden"><span id="target-lock-label">TRAVANDO</span></div>
-  <div class="combat-hud"><span>TIROS <b>∞</b></span><span>MÍSSEIS <b id="missiles">6</b><small>/ 6</small></span><span>ALVOS <b id="kills">0 / 26</b></span><small id="weapon-status">CLIQUE ESQ. / ESPAÇO · TIROS ∞ &nbsp; CLIQUE DIR. / M · MÍSSIL</small></div>
+  <div id="target-lock" class="hidden"><span id="target-lock-label">LOCKING</span></div>
+  <div class="combat-hud"><span>AMMO <b>∞</b></span><span>MISSILES <b id="missiles">6</b><small>/ 6</small></span><span>TARGETS <b id="kills">0 / 26</b></span><small id="weapon-status">LEFT CLICK / SPACE · GUNS ∞ &nbsp; RIGHT CLICK / M · MISSILE</small></div>
   <aside class="telemetry left-telemetry">
-    <div class="metric"><span>VELOCIDADE</span><div><b id="speed">0</b><small>km/h</small></div><div class="scale"><i id="speed-bar"></i></div></div>
-    <div class="metric"><span>POTÊNCIA</span><div><b id="power">65</b><small>%</small></div><div class="scale"><i id="power-bar"></i></div></div>
-    <div class="submetric"><span>FLAPS</span><b id="flaps">RECOLHIDOS</b></div>
-    <div class="submetric"><span>TREM</span><b id="gear">BAIXADO</b></div>
-    <div class="submetric"><span>COMBUSTÍVEL</span><b><span id="fuel">100</span>%</b></div>
+    <div class="metric"><span>AIRSPEED</span><div><b id="speed">0</b><small>km/h</small></div><div class="scale"><i id="speed-bar"></i></div></div>
+    <div class="metric"><span>THROTTLE</span><div><b id="power">65</b><small>%</small></div><div class="scale"><i id="power-bar"></i></div></div>
+    <div class="submetric"><span>FLAPS</span><b id="flaps">UP</b></div>
+    <div class="submetric"><span>GEAR</span><b id="gear">DOWN</b></div>
+    <div class="submetric"><span>FUEL</span><b><span id="fuel">100</span>%</b></div>
   </aside>
   <aside class="telemetry right-telemetry">
-    <div class="metric"><span>ALTURA DO SOLO</span><div><b id="altitude">0</b><small>m</small></div><div class="scale"><i id="altitude-bar"></i></div></div>
-    <div class="metric"><span>VELOC. VERTICAL</span><div><b id="vertical">0</b><small>ft/min</small></div></div>
-    <div class="submetric"><span>RUMO</span><b id="heading">000°</b></div>
-    <div class="submetric"><span>TERRENO</span><b>DESERTO</b></div>
+    <div class="metric"><span>HEIGHT AGL</span><div><b id="altitude">0</b><small>m</small></div><div class="scale"><i id="altitude-bar"></i></div></div>
+    <div class="metric"><span>VERTICAL SPEED</span><div><b id="vertical">0</b><small>ft/min</small></div></div>
+    <div class="submetric"><span>HEADING</span><b id="heading">000°</b></div>
+    <div class="submetric"><span>TERRAIN</span><b>DESERT</b></div>
   </aside>
-  <div class="map-panel"><span>MAPA TÁTICO <small>N ↑</small></span><svg id="tactical-map" viewBox="-7000 -7000 14000 14000" aria-label="Mapa com pistas, alvos e posição do avião"><g id="map-objects"></g></svg><small>▰ PISTAS &nbsp; <em>●</em> ALVOS &nbsp; ▲ VOCÊ</small><b id="base-name">BASE GIZÉ</b></div>
+  <div class="map-panel"><span>TACTICAL MAP <small>N ↑</small></span><svg id="tactical-map" viewBox="-7000 -7000 14000 14000" aria-label="Map showing runways, targets, and aircraft position"><g id="map-objects"></g></svg><small>▰ RUNWAYS &nbsp; <em>●</em> TARGETS &nbsp; ▲ YOU</small><b id="base-name">GIZA BASE</b></div>
   <div id="warning" aria-live="polite"></div>
   <div id="toast" aria-live="polite"></div>
   <footer>
-    <div class="flight-status"><span class="live-dot"></span><span id="status">EM VOO</span><small id="wind">VENTO 250° / 7 km/h</small></div>
-    <div class="quick-controls"><span><kbd>W S</kbd> ARFAGEM</span><span><kbd>A D</kbd> ROLAGEM</span><span><kbd>ESPAÇO</kbd> TIROS</span><span><kbd>M</kbd> MÍSSIL</span><button id="camera-button"><kbd>C</kbd> CÂMERA</button><button id="mute-button" class="icon-button" title="Silenciar / ativar áudio">🔊</button></div>
-    <button id="pause-button" class="icon-button" title="Pausar (Esc)">Ⅱ</button>
+    <div class="flight-status"><span class="live-dot"></span><span id="status">AIRBORNE</span><small id="wind">WIND 250° / 7 km/h</small></div>
+    <div class="quick-controls"><span><kbd>W S</kbd> PITCH</span><span><kbd>A D</kbd> ROLL</span><span><kbd>SPACE</kbd> GUNS</span><span><kbd>M</kbd> MISSILE</span><button id="camera-button"><kbd>C</kbd> CAMERA</button><button id="mute-button" class="icon-button" title="Mute / unmute audio">🔊</button></div>
+    <button id="pause-button" class="icon-button" title="Pause (Esc)">Ⅱ</button>
   </footer>
   <section id="help-panel" class="panel hidden">
-    <button id="close-help" class="close-button" aria-label="Fechar">×</button>
-    <div class="eyebrow">MANUAL DE VOO / 01</div><h2>Você tem o controle.</h2>
-    <p>Escolha entre atacar veículos terrestres ou derrubar aviões inimigos. Os alvos aparecem em vermelho no mapa. As duas pistas permitem pousar e reabastecer.</p>
-    <div class="control-row"><span>Baixar / levantar o nariz</span><kbd>W / S ou ↑ / ↓</kbd></div>
-    <div class="control-row"><span>Inclinar para esquerda / direita</span><kbd>A / D ou ← / →</kbd></div>
-    <div class="control-row"><span>Leme esquerdo / direito</span><kbd>Q / E</kbd></div>
-    <div class="control-row"><span>Girar na pista, inclusive parado</span><kbd>Q / E ou A / D</kbd></div>
-    <div class="control-row"><span>Aumentar / reduzir potência</span><kbd>Shift / Ctrl, + / − ou Scroll</kbd></div>
-    <div class="control-row"><span>Alternar câmera (externa / cockpit)</span><kbd>C</kbd></div>
-    <div class="control-row"><span>Olhar ao redor no cockpit</span><kbd>Arrastar botão do meio</kbd></div>
-    <div class="control-row"><span>Trem de pouso / flaps</span><kbd>G / F</kbd></div>
-    <div class="control-row"><span>Metralhadoras ilimitadas (segurar)</span><kbd>Botão esq. / Espaço</kbd></div>
-    <div class="control-row"><span>Lançar míssil (6 disponíveis)</span><kbd>Botão dir. / M</kbd></div>
-    <div class="control-row"><span>Frear na pista</span><kbd>B</kbd></div>
-    <div class="control-row"><span>Pausar / reiniciar missão</span><kbd>Esc / R</kbd></div>
-    <div class="tip">Mísseis: mantenha um alvo na mira até aparecer TRAVADO. Para pousar: G baixa o trem, F ajusta os flaps; reduza a potência com Ctrl e alinhe com a pista a 160–220 km/h (sem flaps, abaixo de 240 km/h o avião começa a perder altitude). W baixa o nariz para iniciar a descida; perto do solo, pequenos toques em S suavizam o pouso. Mantenha a descida abaixo de 4,5 m/s. Após tocar, segure B e reduza a potência para menos de 12%. Parado por 8 segundos, o avião recebe combustível e seis mísseis. Para decolar, solte B, aumente a potência com Shift e puxe o nariz com S acima de 160 km/h.</div>
-    <small class="manual-note">Cenário fictício com o Spitfire preservado. Gire em solo com Q / E ou A / D. R reinicia a missão, os alvos e os recursos.</small>
+    <button id="close-help" class="close-button" aria-label="Close">×</button>
+    <div class="eyebrow">FLIGHT MANUAL / 01</div><h2>You're in control.</h2>
+    <p>Choose between attacking ground vehicles and shooting down enemy aircraft. Targets appear in red on the map. Both runways let you land, refuel, and rearm. After eliminating all targets, return to base and finish servicing to start another wave.</p>
+    <div class="control-row"><span>Pitch nose down / up</span><kbd>W / S or ↑ / ↓</kbd></div>
+    <div class="control-row"><span>Roll left / right</span><kbd>A / D or ← / →</kbd></div>
+    <div class="control-row"><span>Rudder left / right</span><kbd>Q / E</kbd></div>
+    <div class="control-row"><span>Turn on the runway, even while stopped</span><kbd>Q / E or A / D</kbd></div>
+    <div class="control-row"><span>Increase / decrease throttle</span><kbd>Shift / Ctrl, + / − or Scroll</kbd></div>
+    <div class="control-row"><span>Switch view (external / cockpit)</span><kbd>C</kbd></div>
+    <div class="control-row"><span>Look around the cockpit</span><kbd>Middle mouse drag</kbd></div>
+    <div class="control-row"><span>Landing gear / flaps</span><kbd>G / F</kbd></div>
+    <div class="control-row"><span>Fire guns (hold, unlimited ammo)</span><kbd>Left click / Space</kbd></div>
+    <div class="control-row"><span>Launch missile (6 available)</span><kbd>Right click / M</kbd></div>
+    <div class="control-row"><span>Brake on the runway</span><kbd>B</kbd></div>
+    <div class="control-row"><span>Pause / restart mission</span><kbd>Esc / R</kbd></div>
+    <div class="tip">Missiles: keep a target in your sights until LOCKED appears. To land: press G to lower the gear and F to adjust the flaps; reduce throttle with Ctrl and line up with the runway at 160–220 km/h (with flaps up, the aircraft starts losing altitude below 240 km/h). Press W to lower the nose and begin descending; near the ground, tap S gently to soften the landing. Keep your descent rate below 4.5 m/s. After touchdown, hold B and reduce throttle below 12%. Stop for 8 seconds to refuel and reload six missiles. To take off, release B, increase throttle with Shift, and pull the nose up with S above 160 km/h.</div>
+    <small class="manual-note">A fictional setting featuring the Spitfire. Turn on the ground with Q / E or A / D. Press R to reset the mission, targets, and supplies.</small>
   </section>
   <section id="welcome" class="modal">
-    <div class="modal-card"><div class="eyebrow">EGITO · OPERAÇÃO DESERTO</div><h1>Asas sobre<br>a areia.<br><em>Alvos à vista.</em></h1><p>Escolha sua missão e pilote o Spitfire sobre o deserto.</p><fieldset class="mission-select"><legend>ESCOLHA A MISSÃO</legend><label><input type="radio" name="mission" value="ground" checked><span><b>ATAQUE TERRESTRE</b><small>Destrua 26 tanques e caminhões, incluindo patrulhas móveis.</small></span></label><label><input type="radio" name="mission" value="air"><span><b>COMBATE AÉREO</b><small>Derrube 6 aviões inimigos em patrulha.</small></span></label></fieldset><button id="start-button" class="primary-button">INICIAR MISSÃO <span>↗</span></button><div class="welcome-keys"><span><kbd>WASD</kbd> VOO</span><span><kbd>ESPAÇO</kbd> TIROS ∞</span><span><kbd>M</kbd> 6 MÍSSEIS</span><span><kbd>C</kbd> COCKPIT</span></div><small>Shift / Ctrl: potência · G / F: trem e flaps · H: manual</small></div>
+    <div class="modal-card"><div class="eyebrow">EGYPT · DESERT OPERATION</div><h1>Wings over<br>the sand.<br><em>Targets in sight.</em></h1><p>Choose your mission and fly the Spitfire over the desert.</p><fieldset class="mission-select"><legend>CHOOSE YOUR MISSION</legend><label><input type="radio" name="mission" value="ground" checked><span><b>GROUND ATTACK</b><small>Destroy 26 tanks and trucks, including moving patrols.</small></span></label><label><input type="radio" name="mission" value="air"><span><b>AIR COMBAT</b><small>Shoot down 6 enemy aircraft on patrol.</small></span></label></fieldset><button id="start-button" class="primary-button">START MISSION <span>↗</span></button><div class="welcome-keys"><span><kbd>WASD</kbd> FLIGHT</span><span><kbd>SPACE</kbd> GUNS ∞</span><span><kbd>M</kbd> 6 MISSILES</span><span><kbd>C</kbd> COCKPIT</span></div><small>Shift / Ctrl: throttle · G / F: gear and flaps · H: manual</small></div>
   </section>
-  <section id="result" class="modal hidden"><div class="modal-card"><div class="eyebrow" id="result-label">RELATÓRIO DE VOO</div><h2 id="result-title"></h2><p id="result-description"></p><button id="restart-button" class="primary-button">REINICIAR MISSÃO <span>↗</span></button><button id="continue-button" class="secondary-button hidden">CONTINUAR COMBATE · NOVA ONDA</button><button id="result-missions" class="secondary-button">ESCOLHER MISSÃO</button></div></section>
-  <div id="loading">PREPARANDO AERONAVE…</div>
+  <section id="result" class="modal hidden"><div class="modal-card"><div class="eyebrow" id="result-label">FLIGHT REPORT</div><h2 id="result-title"></h2><p id="result-description"></p><button id="restart-button" class="primary-button">RESTART MISSION <span>↗</span></button><button id="continue-button" class="secondary-button hidden">CONTINUE COMBAT · NEW WAVE</button><button id="result-missions" class="secondary-button">CHOOSE MISSION</button></div></section>
+  <div id="loading">PREPARING AIRCRAFT…</div>
   <script type="module" src="./game.js"></script>
 </body>
 </html>

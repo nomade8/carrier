@@ -4,8 +4,8 @@ import * as THREE from 'three';
 export function createDesert(scene, helpers) {
   const { box, mesh, rod, mat, materials, makeCanvasTex, makeGlowSprite } = helpers;
   const bases = [
-    { name: 'BASE GIZÉ · 01 / 19', x: 0, z: 0, yaw: 0, length: 1800, width: 64 },
-    { name: 'BASE OÁSIS · 06 / 24', x: -3400, z: -4200, yaw: Math.PI / 3, length: 1600, width: 64 }
+    { name: 'GIZA BASE · 01 / 19', x: 0, z: 0, yaw: 0, length: 1800, width: 64 },
+    { name: 'OASIS BASE · 06 / 24', x: -3400, z: -4200, yaw: Math.PI / 3, length: 1600, width: 64 }
   ];
   function localAt(position, base) {
     const dx = position.x - base.x, dz = position.z - base.z;
@@ -566,7 +566,7 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
     });
     blastExplosion(target.center, target.tank ? 1.25 : 0.95);
     if (audio && listenerPos) audio.playExplosion(target.center.distanceTo(listenerPos), target.tank ? 1.3 : 1.05);
-    notify(`${target.air ? 'AVIÃO ABATIDO' : target.tank ? 'TANQUE DESTRUÍDO' : 'CAMINHÃO DESTRUÍDO'} · ${destroyed}/${targets.length}`);
+    notify(`${target.air ? 'AIRCRAFT SHOT DOWN' : target.tank ? 'TANK DESTROYED' : 'TRUCK DESTROYED'} · ${destroyed}/${targets.length}`);
   }
   function explode(position, listenerPos) {
     blastExplosion(position, 0.85);
@@ -601,11 +601,11 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
   }
   function launch(state) {
     if (state.paused || state.crashed || state.grounded || missileTimer > 0) return;
-    if (!state.missiles) { notify('SEM MÍSSEIS · POUSE PARA REARMAR'); return; }
+    if (!state.missiles) { notify('NO MISSILES · LAND TO REARM'); return; }
     if (fire(state, true)) {
       state.missiles--; missileTimer = .65;
       if (audio) audio.playMissile();
-      notify(lockTarget && lockTime >= .65 ? 'MÍSSIL LANÇADO · ALVO TRAVADO' : 'MÍSSIL LANÇADO · TIRO DIRETO');
+      notify(lockTarget && lockTime >= .65 ? 'MISSILE LAUNCHED · TARGET LOCKED' : 'MISSILE LAUNCHED · UNGUIDED SHOT');
     }
   }
   function update(dt, state, firing) {
