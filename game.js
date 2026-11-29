@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { createDesert, createCombat } from './desert.js';
+import { createDesert, createCombat, updateAircraftWreck } from './desert.js';
 import { createAudio } from './audio.js';
 
 const audio = createAudio();
@@ -789,6 +789,8 @@ function createEnemyAircraft() {
   return model;
 }
 const combat = createCombat(scene, aircraft, desert, helpers, notify, audio, createEnemyAircraft);
+const playerMaterials = new Map();
+aircraft.traverse(object => { if (object.isMesh) playerMaterials.set(object, object.material); });
 
 // ---------------------------------------------------------------------------
 // Partículas reutilizáveis: fumaça de pneu + rastros de condensação nas asas
@@ -895,12 +897,13 @@ const state = {
   position: new THREE.Vector3(), velocity: new THREE.Vector3(), quaternion: new THREE.Quaternion(),
   angular: new THREE.Vector3(), throttle: .52, engine: .52, gear: true, gearVisual: 1,
   flaps: 1, flapsVisual: 1, camera: 0, paused: true, started: false, crashed: false,
-  grounded: false, landed: false, failedLanding: false,
+  grounded: false, landed: false, failedLanding: false, shotDown: false, wreckImpacted: false,
+  wreckVelocity: new THREE.Vector3(), wreckSmokeAccum: 0, wreckImpactTime: -100,
   time: 0, alpha: 0, airspeed: 0, load: 1, touchdown: 0, touchdownReported: false,
   control: new THREE.Vector3(), compression: 0, compressionVelocity: 0,
   impactTime: -100, impactStrength: 0, smokeTime: 0,
   groundSpeed: 0, groundDeceleration: 0, runway: null, buffet: 0,
-  fuel: 100, missiles: 6, serviceTime: 0, serviced: false, mission: 'ground', missionReported: false, objectiveCleared: false
+  fuel: 100, health: 100, missiles: 6, serviceTime: 0, serviced: false, mission: 'ground', missionReported: false, objectiveCleared: false
 };
 
 // Olhar livre do piloto no cockpit (arrastar com botão do meio) e disparo no mouse
@@ -933,12 +936,15 @@ function reset() {
   Object.assign(state, {
     throttle: .72, engine: .72, gear: false, gearVisual: 0, flaps: 0, flapsVisual: 0,
     crashed: false, grounded: false, landed: false, failedLanding: false, alpha: 0,
+    shotDown: false, wreckImpacted: false, wreckSmokeAccum: 0, wreckImpactTime: -100,
     touchdown: 0, touchdownReported: false, compression: 0, compressionVelocity: 0,
     impactTime: -100, impactStrength: 0,
     smokeTime: 0, groundSpeed: 0, groundDeceleration: 0, runway: null, buffet: 0,
-    fuel: 100, missiles: 6, serviceTime: 0, serviced: false, airspeed: 95, load: 1, time: 0, missionReported: false, objectiveCleared: false
+    fuel: 100, health: 100, missiles: 6, serviceTime: 0, serviced: false, airspeed: 95, load: 1, time: 0, missionReported: false, objectiveCleared: false
   });
   look.yaw = look.pitch = look.targetYaw = look.targetPitch = 0;
+  state.wreckVelocity.set(0, 0, 0);
+  for (const [object, material] of playerMaterials) object.material = material;
   for (const particle of tireSmoke) particle.object.visible = false;
   for (const t of wingTrails) t.sprite.visible = false;
   combat.reset(state.mission);
@@ -956,14 +962,50 @@ function showResult(success, reason) {
   $('result-label').textContent = success ? 'DESERT OPERATION / OBJECTIVE COMPLETE' : 'FLIGHT REPORT / MISSION ENDED';
   $('result-title').textContent = success ? 'Mission accomplished.' : 'Aircraft lost.';
   $('result-description').textContent = success
-    ? 'All targets were destroyed and you returned to base. Fuel and missiles replenished. Continue combat to face a new wave or choose another mission.'
+    ? 'All targets were destroyed and you returned to base. Aircraft repaired, fuel and missiles replenished. Continue combat to face a new wave or choose another mission.'
     : reason;
   $('continue-button').classList.toggle('hidden', !success);
 }
-function crash(reason) {
+function crash(reason, playExplosion = true) {
   if (state.crashed) return;
-  audio.playExplosion(12, 1.35);
+  if (playExplosion) audio.playExplosion(12, 1.35);
   state.crashed = true; state.paused = true; keys.clear(); mouseFire = false; showResult(false, reason);
+}
+function beginPlayerWreck() {
+  state.shotDown = true; state.grounded = false; state.throttle = 0;
+  state.wreckVelocity.copy(state.velocity).multiplyScalar(WORLD_SPEED);
+  state.control.set(0, 0, 0); state.angular.set(0, 0, 0);
+  keys.clear(); mouseFire = false;
+  combat.aircraftWreckExplosion(state.position);
+  notify('AIRCRAFT SHOT DOWN · LOSING CONTROL');
+}
+function updatePlayerWreck(dt) {
+  state.engine = Math.max(0, state.engine - dt * 2);
+  if (!state.wreckImpacted) {
+    rotation.setFromQuaternion(state.quaternion, 'YXZ');
+    updateAircraftWreck(state.position, state.wreckVelocity, rotation, dt);
+    state.quaternion.setFromEuler(rotation);
+    state.velocity.copy(state.wreckVelocity).divideScalar(WORLD_SPEED);
+    state.airspeed = state.velocity.length();
+    const ground = desert.groundAt(state.position) + 1;
+    if (state.position.y <= ground) {
+      state.position.y = ground; state.wreckImpacted = true; state.wreckImpactTime = state.time;
+      state.wreckVelocity.set(0, 0, 0); state.velocity.set(0, 0, 0); state.airspeed = 0;
+      aircraft.traverse(object => { if (object.isMesh) object.material = materials.black; });
+      combat.aircraftWreckExplosion(state.position, 1.2);
+      state.impactTime = state.time; state.impactStrength = .3;
+    }
+  }
+  state.wreckSmokeAccum += dt;
+  const interval = state.wreckImpacted ? .35 : .06;
+  while (state.wreckSmokeAccum >= interval) {
+    state.wreckSmokeAccum -= interval;
+    combat.aircraftWreckSmoke(state.position, state.wreckVelocity, state.wreckSmokeAccum);
+  }
+  // O relatório aguarda o impacto e o clarão da explosão antes de interromper a cena.
+  if (state.wreckImpacted && state.time - state.wreckImpactTime >= .8) {
+    crash('Enemy machine gun fire shot down your aircraft. Keep moving and avoid staying close to the B-17 gun turrets.', false);
+  }
 }
 function togglePause() {
   if (!state.started || state.crashed || resultOpen) return;
@@ -991,10 +1033,10 @@ window.addEventListener('keydown', (event) => {
     case 'KeyC': switchCamera(); break;
     case 'KeyM': combat.launch(state); break;
     case 'KeyG':
-      if (!state.grounded && !state.paused) { state.gear = !state.gear; notify(state.gear ? 'LANDING GEAR DOWN' : 'LANDING GEAR UP'); }
+      if (!state.grounded && !state.paused && !state.shotDown) { state.gear = !state.gear; notify(state.gear ? 'LANDING GEAR DOWN' : 'LANDING GEAR UP'); }
       break;
     case 'KeyF':
-      if (!state.paused) { state.flaps = (state.flaps + 1) % 3; notify(['FLAPS UP', 'APPROACH FLAPS · 15°', 'LANDING FLAPS · 35°'][state.flaps]); }
+      if (!state.paused && !state.shotDown) { state.flaps = (state.flaps + 1) % 3; notify(['FLAPS UP', 'APPROACH FLAPS · 15°', 'LANDING FLAPS · 35°'][state.flaps]); }
       break;
     case 'KeyR': reset(); break;
     case 'KeyH': $('help-panel').classList.toggle('hidden'); break;
@@ -1039,7 +1081,7 @@ window.addEventListener('pointerup', (e) => {
   }
 });
 renderer.domElement.addEventListener('wheel', (e) => {
-  if (state.paused || state.crashed || resultOpen) return;
+  if (state.paused || state.crashed || state.shotDown || resultOpen) return;
   e.preventDefault();
   if (e.deltaY === 0) return;
   state.throttle = clamp(state.throttle - Math.sign(e.deltaY) * 0.05, 0, 1);
@@ -1081,7 +1123,7 @@ $('close-help').onclick = () => $('help-panel').classList.add('hidden');
 const down = (...codes) => codes.some(code => keys.has(code)) ? 1 : 0;
 
 function updateMissionProgress() {
-  if (state.missionReported || !combat.targets.length || combat.destroyed !== combat.targets.length || combat.falling) return false;
+  if (state.shotDown || state.missionReported || !combat.targets.length || combat.destroyed !== combat.targets.length || combat.falling) return false;
   if (!state.objectiveCleared) {
     state.objectiveCleared = true;
     // O serviço de uma visita anterior não conclui o retorno desta missão.
@@ -1098,7 +1140,12 @@ function simulate(dt) {
   state.time += dt;
   updateSmoke(dt);
   updateWingTrails(dt);
-  combat.update(dt, state, !!down('Space') || mouseFire);
+  combat.update(dt, state, !state.shotDown && (!!down('Space') || mouseFire));
+  if (state.health <= 0 && !state.shotDown) beginPlayerWreck();
+  if (state.shotDown) {
+    updatePlayerWreck(dt);
+    return;
+  }
   if (updateMissionProgress()) return;
 
   // Interpolação suave dos comandos de voo (firme e sem tremulação)
@@ -1233,11 +1280,11 @@ function simulate(dt) {
     if (speedNext < .8 && state.throttle < .12) {
       state.velocity.set(0, 0, 0);
       if (!state.serviced) {
-        if (state.serviceTime === 0) notify('REFUELING AND REARMING · WAIT 8 s');
+        if (state.serviceTime === 0) notify('REPAIRING, REFUELING AND REARMING · WAIT 8 s');
         state.serviceTime += dt;
         state.fuel = Math.min(100, state.fuel + dt * 13);
         if (state.serviceTime >= 8) {
-          state.fuel = 100; state.missiles = 6; state.serviced = true; state.landed = true;
+          state.fuel = 100; state.health = 100; state.missiles = 6; state.serviced = true; state.landed = true;
           notify('READY · Q/E OR A/D TO TURN · SHIFT + S TO TAKE OFF');
         }
       } else state.fuel = 100;
@@ -1510,6 +1557,8 @@ function updateHUD() {
   $('altitude-bar').style.width = `${clamp(altitude / 450 * 100, 0, 100)}%`;
   $('distance').textContent = distance > 1000 ? `${(distance / 1000).toFixed(2)} km` : `${Math.round(distance)} m`;
   $('fuel').textContent = Math.ceil(state.fuel);
+  $('airframe').textContent = Math.ceil(state.health);
+  $('airframe').style.color = state.health < 35 ? '#ff7957' : '';
   $('missiles').textContent = state.missiles;
   $('kills').textContent = `${combat.destroyed} / ${combat.targets.length}`;
   $('base-name').textContent = base.name;
@@ -1527,11 +1576,13 @@ function updateHUD() {
   if (combat.destroyed === combat.targets.length && !state.grounded) guide = 'ALL TARGETS DESTROYED · RETURN TO BASE';
   $('guide-text').textContent = guide;
   $('phase').textContent = state.grounded ? 'AT BASE' : state.gear ? 'LANDING' : state.mission === 'air' ? 'AIR COMBAT' : 'GROUND COMBAT';
-  $('status').textContent = state.crashed ? 'FLIGHT ENDED' : state.paused ? 'PAUSED' : state.grounded ? 'ON GROUND' : 'AIRBORNE';
-  $('weapon-status').textContent = combat.locked ? 'TARGET LOCKED · RIGHT CLICK OR M' : combat.lock ? 'KEEP TARGET IN SIGHTS' : 'LEFT CLICK / SPACE · GUNS ∞     RIGHT CLICK / M · MISSILE';
+  $('status').textContent = state.crashed ? 'FLIGHT ENDED' : state.paused ? 'PAUSED' : state.shotDown ? 'SHOT DOWN' : state.grounded ? 'ON GROUND' : 'AIRBORNE';
+  $('weapon-status').textContent = state.shotDown ? 'AIRCRAFT LOST · WEAPONS OFFLINE' : combat.locked ? 'TARGET LOCKED · RIGHT CLICK OR M' : combat.lock ? 'KEEP TARGET IN SIGHTS' : 'LEFT CLICK / SPACE · GUNS ∞     RIGHT CLICK / M · MISSILE';
   let warning = '';
   if (!state.grounded && !state.crashed) {
-    if (state.fuel <= 0) warning = 'OUT OF FUEL · GLIDE TO A RUNWAY';
+    if (state.shotDown) warning = 'AIRCRAFT SHOT DOWN';
+    else if (state.health < 35) warning = 'AIRFRAME CRITICAL · LAND FOR REPAIRS';
+    else if (state.fuel <= 0) warning = 'OUT OF FUEL · GLIDE TO A RUNWAY';
     else if (state.alpha > .295 || (state.flaps === 0 && speed <= 185) || (state.flaps > 0 && speed <= 145)) warning = 'STALL · LOWER NOSE AND INCREASE THROTTLE';
     else if (state.flaps === 0 && speed <= 240) warning = 'LOW AIRSPEED (≤ 240 km/h) · LOSING ALTITUDE';
     else if (state.position.y < desert.groundAt(state.position) + 17 && !state.gear) warning = 'LOW ALTITUDE · PULL UP';

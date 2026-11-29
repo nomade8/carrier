@@ -22,13 +22,14 @@
   <div id="landing-guide"><span class="guide-symbol">⌖</span><span id="guide-text">NEAREST BASE</span><small id="distance">—</small></div>
   <div id="reticle"><i></i><span></span><i></i></div>
   <div id="target-lock" class="hidden"><span id="target-lock-label">LOCKING</span></div>
-  <div class="combat-hud"><span>AMMO <b>∞</b></span><span>MISSILES <b id="missiles">6</b><small>/ 6</small></span><span>TARGETS <b id="kills">0 / 26</b></span><small id="weapon-status">LEFT CLICK / SPACE · GUNS ∞ &nbsp; RIGHT CLICK / M · MISSILE</small></div>
+  <div class="combat-hud"><span>AMMO <b>∞</b></span><span>MISSILES <b id="missiles">6</b><small>/ 6</small></span><span>TARGETS <b id="kills">0 / 29</b></span><small id="weapon-status">LEFT CLICK / SPACE · GUNS ∞ &nbsp; RIGHT CLICK / M · MISSILE</small></div>
   <aside class="telemetry left-telemetry">
     <div class="metric"><span>AIRSPEED</span><div><b id="speed">0</b><small>km/h</small></div><div class="scale"><i id="speed-bar"></i></div></div>
     <div class="metric"><span>THROTTLE</span><div><b id="power">65</b><small>%</small></div><div class="scale"><i id="power-bar"></i></div></div>
     <div class="submetric"><span>FLAPS</span><b id="flaps">UP</b></div>
     <div class="submetric"><span>GEAR</span><b id="gear">DOWN</b></div>
     <div class="submetric"><span>FUEL</span><b><span id="fuel">100</span>%</b></div>
+    <div class="submetric"><span>AIRFRAME</span><b><span id="airframe">100</span>%</b></div>
   </aside>
   <aside class="telemetry right-telemetry">
     <div class="metric"><span>HEIGHT AGL</span><div><b id="altitude">0</b><small>m</small></div><div class="scale"><i id="altitude-bar"></i></div></div>
@@ -47,7 +48,7 @@
   <section id="help-panel" class="panel hidden">
     <button id="close-help" class="close-button" aria-label="Close">×</button>
     <div class="eyebrow">FLIGHT MANUAL / 01</div><h2>You're in control.</h2>
-    <p>Choose between attacking ground vehicles and shooting down enemy aircraft. Targets appear in red on the map. Both runways let you land, refuel, and rearm. After eliminating all targets, return to base and finish servicing to start another wave.</p>
+    <p>Choose between attacking ground vehicles and shooting down enemy aircraft. Three B-17 bombers patrol both runways and the pyramids in either mission, firing their machine guns at nearby aircraft. Targets appear in red on the map. Both runways let you land, repair, refuel, and rearm. After eliminating all targets, return to base and finish servicing to start another wave.</p>
     <div class="control-row"><span>Pitch nose down / up</span><kbd>W / S or ↑ / ↓</kbd></div>
     <div class="control-row"><span>Roll left / right</span><kbd>A / D or ← / →</kbd></div>
     <div class="control-row"><span>Rudder left / right</span><kbd>Q / E</kbd></div>
@@ -64,7 +65,7 @@
     <small class="manual-note">A fictional setting featuring the Spitfire. Turn on the ground with Q / E or A / D. Press R to reset the mission, targets, and supplies.</small>
   </section>
   <section id="welcome" class="modal">
-    <div class="modal-card"><div class="eyebrow">EGYPT · DESERT OPERATION</div><h1>Wings over<br>the sand.<br><em>Targets in sight.</em></h1><p>Choose your mission and fly the Spitfire over the desert.</p><fieldset class="mission-select"><legend>CHOOSE YOUR MISSION</legend><label><input type="radio" name="mission" value="ground" checked><span><b>GROUND ATTACK</b><small>Destroy 26 tanks and trucks, including moving patrols.</small></span></label><label><input type="radio" name="mission" value="air"><span><b>AIR COMBAT</b><small>Shoot down 6 enemy aircraft on patrol.</small></span></label></fieldset><button id="start-button" class="primary-button">START MISSION <span>↗</span></button><div class="welcome-keys"><span><kbd>WASD</kbd> FLIGHT</span><span><kbd>SPACE</kbd> GUNS ∞</span><span><kbd>M</kbd> 6 MISSILES</span><span><kbd>C</kbd> COCKPIT</span></div><small>Shift / Ctrl: throttle · G / F: gear and flaps · H: manual</small></div>
+    <div class="modal-card"><div class="eyebrow">EGYPT · DESERT OPERATION</div><h1>Wings over<br>the sand.<br><em>Targets in sight.</em></h1><p>Choose your mission and fly the Spitfire over the desert.</p><fieldset class="mission-select"><legend>CHOOSE YOUR MISSION</legend><label><input type="radio" name="mission" value="ground" checked><span><b>GROUND ATTACK</b><small>Destroy 26 tanks and trucks plus 3 armed B-17 bombers.</small></span></label><label><input type="radio" name="mission" value="air"><span><b>AIR COMBAT</b><small>Shoot down 6 fighters and 3 armed B-17 bombers.</small></span></label></fieldset><button id="start-button" class="primary-button">START MISSION <span>↗</span></button><div class="welcome-keys"><span><kbd>WASD</kbd> FLIGHT</span><span><kbd>SPACE</kbd> GUNS ∞</span><span><kbd>M</kbd> 6 MISSILES</span><span><kbd>C</kbd> COCKPIT</span></div><small>Shift / Ctrl: throttle · G / F: gear and flaps · H: manual</small></div>
   </section>
   <section id="result" class="modal hidden"><div class="modal-card"><div class="eyebrow" id="result-label">FLIGHT REPORT</div><h2 id="result-title"></h2><p id="result-description"></p><button id="restart-button" class="primary-button">RESTART MISSION <span>↗</span></button><button id="continue-button" class="secondary-button hidden">CONTINUE COMBAT · NEW WAVE</button><button id="result-missions" class="secondary-button">CHOOSE MISSION</button></div></section>
   <div id="loading">PREPARING AIRCRAFT…</div>
