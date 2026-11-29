@@ -252,7 +252,6 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
   const { box, mesh, rod, mat, materials, makeCanvasTex, makeGlowSprite } = helpers;
   const targets = [];
   const groundTargets = [], airTargets = [];
-  const airPatrolRate = .15;
   // Escala ampliada dos veículos para melhor leitura visual e mira em voo.
   const vehicleScale = 2.3;
   const smokeTex = makeCanvasTex(128, 128, (ctx, w, h) => {
@@ -362,7 +361,46 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
     scene.add(model);
     const marker = makeGlowSprite(0xff5c35, 4, model, 0, 3, 0);
     marker.material.opacity = .7;
-    airTargets.push({ model, marker, air: true, health: 90, maxHealth: 90, alive: true, origin, yaw: 0, phase: i, radius: 7, center: new THREE.Vector3(), smolder: 0, smolderAccum: 0, velocity: new THREE.Vector3(), impacted: false });
+    airTargets.push({ model, marker, air: true, health: 90, maxHealth: 90, alive: true, origin, yaw: i * Math.PI / 3, phase: i, radius: 7, center: new THREE.Vector3(), smolder: 0, smolderAccum: 0, velocity: new THREE.Vector3(), impacted: false, waypoint: new THREE.Vector3(), routeIndex: 0, evading: false });
+  }
+  function nextAirWaypoint(target) {
+    const route = ++target.routeIndex + target.phase * 7;
+    target.waypoint.set(Math.sin(route * 2.399) * 4700,
+      230 + (route % 4) * 65, -2500 + Math.cos(route * 1.739) * 3800);
+  }
+  function updateAirPatrol(target, dt, state) {
+    const position = target.model.position;
+    if (position.distanceTo(target.waypoint) < 400) nextAirWaypoint(target);
+    const distance = position.distanceTo(state.position);
+    target.evading = distance < (target.evading ? 1400 : 900);
+    let dx = target.waypoint.x - position.x, dz = target.waypoint.z - position.z;
+    let altitude = target.waypoint.y;
+    // À curta distância o piloto se afasta do jogador e alterna subida e descida.
+    if (target.evading) {
+      dx = position.x - state.position.x;
+      dz = position.z - state.position.z;
+      const escapeAngle = Math.atan2(-dx, -dz) + Math.sin(state.time * .65 + target.phase) * .5;
+      dx = -Math.sin(escapeAngle);
+      dz = -Math.cos(escapeAngle);
+      altitude = position.y + (target.phase % 2 ? -70 : 100);
+    }
+    const desiredYaw = Math.atan2(-dx, -dz);
+    const yawError = Math.atan2(Math.sin(desiredYaw - target.model.rotation.y), Math.cos(desiredYaw - target.model.rotation.y));
+    const yawRate = THREE.MathUtils.clamp(yawError * .65, target.evading ? -.3 : -.2, target.evading ? .3 : .2);
+    const yaw = target.model.rotation.y + yawRate * dt;
+    const cruiseSpeed = 90 + target.phase * 5;
+    const desiredSpeed = cruiseSpeed * (target.evading ? 1.2 : 1);
+    const currentSpeed = Math.hypot(target.velocity.x, target.velocity.z) || cruiseSpeed;
+    const speed = THREE.MathUtils.lerp(currentSpeed, desiredSpeed, 1 - Math.exp(-dt));
+    const vx = -Math.sin(yaw) * speed, vz = -Math.cos(yaw) * speed;
+    altitude = Math.max(altitude, desert.heightAt(position.x + vx * 2, position.z + vz * 2) + 140);
+    const climb = THREE.MathUtils.clamp((altitude - position.y) * .12, -14, 18);
+    target.velocity.set(vx, THREE.MathUtils.lerp(target.velocity.y, climb, 1 - Math.exp(-dt * 1.5)), vz);
+    position.addScaledVector(target.velocity, dt);
+    // As asas inclinam proporcionalmente à curva e voltam ao nível nos trechos retos.
+    const bank = THREE.MathUtils.clamp(Math.atan(speed * yawRate / 9.8), -.95, .95);
+    target.model.rotation.set(Math.atan2(target.velocity.y, speed), yaw,
+      THREE.MathUtils.lerp(target.model.rotation.z, bank, 1 - Math.exp(-dt * 3)), 'YXZ');
   }
   targets.push(...groundTargets);
   // O rastro luminoso segue atrás da bala sem alterar velocidade ou dano.
@@ -408,7 +446,7 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
     return { sprite, age: 0, life: 0, size: 1, vel: new THREE.Vector3() };
   });
   // Nuvens volumétricas de fogo e fumaça espessa das explosões e destroços
-  const smokePlumes = Array.from({ length: 110 }, () => {
+  const smokePlumes = Array.from({ length: 600 }, () => {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({
       map: smokeTex, color: 0x22201e, transparent: true, opacity: 0, depthWrite: false
     }));
@@ -576,23 +614,7 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
     for (const target of targets) {
       if (target.alive) {
         if (target.air) {
-          const angle = state.time * airPatrolRate + target.phase * Math.PI * 2 / 3;
-          const radius = 570 + (target.phase % 3) * 100;
-          target.model.position.set(target.origin.x + Math.sin(angle) * radius,
-            target.origin.y + Math.sin(angle * 2 + target.phase) * 24,
-            target.origin.z + Math.cos(angle) * radius);
-          // A velocidade tangente da patrulha é conservada quando o avião é abatido.
-          target.velocity.set(Math.cos(angle) * radius * airPatrolRate,
-            Math.cos(angle * 2 + target.phase) * 24 * 2 * airPatrolRate,
-            -Math.sin(angle) * radius * airPatrolRate);
-          // A inclinação das asas acompanha a aceleração da curva e o nariz acompanha a subida.
-          const horizontalSpeed = radius * airPatrolRate;
-          const bank = Math.atan(horizontalSpeed * airPatrolRate / 9.8);
-          const blend = 1 - Math.exp(-dt * 3);
-          target.model.rotation.set(
-            Math.atan2(target.velocity.y, horizontalSpeed),
-            Math.atan2(-Math.cos(angle), Math.sin(angle)),
-            THREE.MathUtils.lerp(target.model.rotation.z, bank, blend), 'YXZ');
+          updateAirPatrol(target, dt, state);
           const propeller = target.model.children[target.model.userData.propellerIndex];
           if (propeller) propeller.rotation.z += dt * 90;
         } else if (target.moving) {
@@ -634,11 +656,20 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
         }
         target.smolder = Math.max(0, target.smolder - dt);
         target.smolderAccum += dt;
-        if (target.smolderAccum >= 0.35) {
-          target.smolderAccum = 0;
-          const smokePos = target.center.clone().add(new THREE.Vector3((Math.random() - .5) * 2.5, 0.8, (Math.random() - .5) * 2.5));
-          spawnPlume(smokePos, 1.4 + (Math.random() - .5) * 1.2, 5.5 + Math.random() * 2.5, (Math.random() - .5) * 1.2, 4.2, 16, 2.8, false, 0.52 * Math.min(1, target.smolder / 5));
-          if (target.smolder > 6 && Math.random() < 0.55) effect(smokePos, 6.5, 0.3, 0xff7e24, 0, 3.5, 0);
+        const airborneWreck = target.air && !target.impacted;
+        const smokeInterval = airborneWreck ? .06 : .35;
+        while (target.smolderAccum >= smokeInterval) {
+          target.smolderAccum -= smokeInterval;
+          const smokePos = target.model.position.clone().add(new THREE.Vector3((Math.random() - .5) * 2.5, .8, (Math.random() - .5) * 2.5));
+          // Um rastro denso de fumaça e fogo permanece atrás da aeronave em queda.
+          if (airborneWreck) {
+            smokePos.addScaledVector(target.velocity, -target.smolderAccum);
+            spawnPlume(smokePos, 1.4, 5, 0, 8, 26, 4.5, false, .95);
+            spawnPlume(smokePos, 0, 2, 0, 4, 9, .65, true, .85);
+          } else {
+            spawnPlume(smokePos, 1.4 + (Math.random() - .5) * 1.2, 5.5 + Math.random() * 2.5, (Math.random() - .5) * 1.2, 4.2, 16, 2.8, false, 0.52 * Math.min(1, target.smolder / 5));
+            if (target.smolder > 6 && Math.random() < .55) effect(smokePos, 6.5, .3, 0xff7e24, 0, 3.5, 0);
+          }
         }
       }
       target.center.copy(target.model.position);
@@ -772,6 +803,10 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
       target.model.rotation.set(0, target.yaw, 0);
       target.smolder = 0; target.smolderAccum = 0; target.impacted = false;
       if (target.velocity) target.velocity.set(0, 0, 0);
+      if (target.air) {
+        target.routeIndex = 0; target.evading = false;
+        nextAirWaypoint(target);
+      }
       target.model.position.copy(target.origin); target.marker.visible = true;
       target.model.traverse(object => {
         if (object.isMesh && object.material === materials.black && object.userData.originalMaterial) object.material = object.userData.originalMaterial;

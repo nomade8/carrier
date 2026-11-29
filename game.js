@@ -900,7 +900,7 @@ const state = {
   control: new THREE.Vector3(), compression: 0, compressionVelocity: 0,
   impactTime: -100, impactStrength: 0, smokeTime: 0,
   groundSpeed: 0, groundDeceleration: 0, runway: null, buffet: 0,
-  fuel: 100, missiles: 6, serviceTime: 0, serviced: false, mission: 'ground', missionReported: false
+  fuel: 100, missiles: 6, serviceTime: 0, serviced: false, mission: 'ground', missionReported: false, objectiveCleared: false
 };
 
 // Olhar livre do piloto no cockpit (arrastar com botão do meio) e disparo no mouse
@@ -936,7 +936,7 @@ function reset() {
     touchdown: 0, touchdownReported: false, compression: 0, compressionVelocity: 0,
     impactTime: -100, impactStrength: 0,
     smokeTime: 0, groundSpeed: 0, groundDeceleration: 0, runway: null, buffet: 0,
-    fuel: 100, missiles: 6, serviceTime: 0, serviced: false, airspeed: 95, load: 1, time: 0, missionReported: false
+    fuel: 100, missiles: 6, serviceTime: 0, serviced: false, airspeed: 95, load: 1, time: 0, missionReported: false, objectiveCleared: false
   });
   look.yaw = look.pitch = look.targetYaw = look.targetPitch = 0;
   for (const particle of tireSmoke) particle.object.visible = false;
@@ -956,7 +956,7 @@ function showResult(success, reason) {
   $('result-label').textContent = success ? 'OPERAÇÃO DESERTO / OBJETIVO CONCLUÍDO' : 'RELATÓRIO DE VOO / MISSÃO ENCERRADA';
   $('result-title').textContent = success ? 'Missão cumprida.' : 'Aeronave perdida.';
   $('result-description').textContent = success
-    ? 'Todos os alvos foram destruídos. Continue voando ou escolha outra missão.'
+    ? 'Todos os alvos foram destruídos e você voltou à base. Combustível e mísseis repostos. Continue o combate para enfrentar uma nova onda ou escolha outra missão.'
     : reason;
   $('continue-button').classList.toggle('hidden', !success);
 }
@@ -1054,7 +1054,15 @@ $('start-button').onclick = () => {
   notify(state.mission === 'air' ? 'MISSÃO AÉREA · DERRUBE OS AVIÕES INIMIGOS' : 'MISSÃO TERRESTRE · DESTRUA TANQUES E CAMINHÕES');
 };
 $('restart-button').onclick = reset;
-$('continue-button').onclick = () => { $('result').classList.add('hidden'); resultOpen = false; state.paused = false; };
+$('continue-button').onclick = () => {
+  if (!state.missionReported || !state.grounded || !state.serviced || state.crashed) return;
+  // A nova onda começa na base, preservando a aeronave pousada e reabastecida.
+  combat.reset(state.mission);
+  state.missionReported = false; state.objectiveCleared = false;
+  keys.clear(); mouseFire = false;
+  $('result').classList.add('hidden'); resultOpen = false; state.paused = false;
+  notify('NOVA ONDA DE INIMIGOS · SHIFT + S PARA DECOLAR');
+};
 $('mission-button').onclick = () => {
   state.started = false; state.paused = true; resultOpen = false; keys.clear(); mouseFire = false;
   $('result').classList.add('hidden'); $('help-panel').classList.add('hidden'); $('welcome').classList.remove('hidden');
@@ -1072,16 +1080,26 @@ $('help-button').onclick = () => $('help-panel').classList.toggle('hidden');
 $('close-help').onclick = () => $('help-panel').classList.add('hidden');
 const down = (...codes) => codes.some(code => keys.has(code)) ? 1 : 0;
 
+function updateMissionProgress() {
+  if (state.missionReported || !combat.targets.length || combat.destroyed !== combat.targets.length || combat.falling) return false;
+  if (!state.objectiveCleared) {
+    state.objectiveCleared = true;
+    // O serviço de uma visita anterior não conclui o retorno desta missão.
+    state.serviceTime = 0; state.serviced = false;
+    notify('ALVOS ELIMINADOS · POUSE NA BASE E REABASTEÇA PARA CONTINUAR');
+  }
+  if (!state.grounded || !state.serviced || state.velocity.length() >= .8 || state.throttle >= .12) return false;
+  state.missionReported = true; state.paused = true; keys.clear(); mouseFire = false;
+  showResult(true);
+  return true;
+}
+
 function simulate(dt) {
   state.time += dt;
   updateSmoke(dt);
   updateWingTrails(dt);
   combat.update(dt, state, !!down('Space') || mouseFire);
-  if (!state.missionReported && combat.targets.length && combat.destroyed === combat.targets.length && !combat.falling) {
-    state.missionReported = true; state.paused = true; keys.clear(); mouseFire = false;
-    showResult(true);
-    return;
-  }
+  if (updateMissionProgress()) return;
 
   // Interpolação suave dos comandos de voo (firme e sem tremulação)
   const controlBlend = 1 - Math.exp(-dt / .035);
@@ -1224,6 +1242,7 @@ function simulate(dt) {
         }
       } else state.fuel = 100;
     } else { state.serviceTime = 0; state.serviced = false; }
+    updateMissionProgress();
     return;
   }
 
