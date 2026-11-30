@@ -1351,7 +1351,7 @@ function simulate(dt) {
     state.touchdown = Math.max(0, sink); state.touchdownReported = false;
     state.position.copy(contactPosition); state.position.y = .48 - wheelOffset.y;
     state.impactTime = state.time; state.impactStrength = clamp(sink * .075, .045, .25);
-    state.compressionVelocity = Math.min(2, sink * .65);
+    state.compressionVelocity = Math.min(.8, sink * .25);
     state.groundSpeed = Math.hypot(state.velocity.x, state.velocity.z);
     state.smokeTime = .18; emitTireSmoke(9);
     state.velocity.y = 0;
@@ -1490,9 +1490,9 @@ function updateVisuals(dt) {
 
   // Vibração do motor, impacto do pouso e estol (reduzida em 50%).
   const impactAge = Math.max(0, state.time - state.impactTime);
-  const impact = state.impactStrength * Math.exp(-impactAge * 5.5) * .5;
+  const impact = state.impactStrength * Math.exp(-impactAge * (state.grounded ? 8 : 5.5)) * (state.grounded ? .2 : .5);
   const impactBounce = impact * (Math.sin(impactAge * 24) - .55 * Math.exp(-impactAge * 4));
-  const rumble = ((state.grounded ? clamp(state.groundSpeed / 45, 0, 1) * .012 : state.engine * .0022) + state.buffet * .011) * .5;
+  const rumble = ((state.grounded ? clamp(state.groundSpeed / 45, 0, 1) * .004 : state.engine * .0022) + state.buffet * .011) * .5;
   const cameraMotion = new THREE.Vector3(
     Math.sin(state.time * 41) * rumble * .45,
     impactBounce + Math.sin(state.time * 53) * rumble,
@@ -1604,7 +1604,7 @@ function updateHUD() {
   const mapHeading = Math.hypot(state.velocity.x, state.velocity.z) > 1
     ? Math.atan2(-state.velocity.x, -state.velocity.z) : rotation.y;
   $('map-objects').innerHTML = desert.bases.map(b => `<rect x="${b.x - 60}" y="${b.z - b.length / 2}" width="120" height="${b.length}" rx="30" fill="#f0d38b" transform="rotate(${-THREE.MathUtils.radToDeg(b.yaw)} ${b.x} ${b.z})"/>`).join('')
-    + combat.targets.filter(t => t.alive).map(t => `<circle cx="${t.model.position.x}" cy="${t.model.position.z}" r="${3.5 * mapUnit}" fill="#ff7957" stroke="#351c12" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('')
+    + combat.targets.filter(t => t.alive).map(t => `<circle cx="${t.model.position.x}" cy="${t.model.position.z}" r="${3.5 * mapUnit}" fill="${t.bomber ? '#59aaff' : '#ff7957'}" stroke="#351c12" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('')
     + `<path d="M 0 -11 L 7 9 L 0 5 L -7 9 Z" fill="#fff2b8" stroke="#30291d" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke" transform="translate(${state.position.x} ${state.position.z}) rotate(${-THREE.MathUtils.radToDeg(mapHeading)}) scale(${mapUnit})"/>`;
   map.setAttribute('viewBox', `${state.position.x - mapScale} ${state.position.z - mapScale} ${mapScale * 2} ${mapScale * 2}`);
 }

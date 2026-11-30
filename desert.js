@@ -377,9 +377,9 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
     airTargets.push({ model, marker, air: true, health: 90, maxHealth: 90, alive: true, origin, yaw: i * Math.PI / 3, phase: i, radius: 7, center: new THREE.Vector3(), smolder: 0, smolderAccum: 0, velocity: new THREE.Vector3(), impacted: false, waypoint: new THREE.Vector3(), routeIndex: 0, evading: false });
   }
   function nextAirWaypoint(target) {
-    const route = ++target.routeIndex + target.phase * 7;
-    target.waypoint.set(Math.sin(route * 2.399) * 4700,
-      230 + (route % 4) * 65, -2500 + Math.cos(route * 1.739) * 3800);
+    target.routeIndex++;
+    target.waypoint.set((Math.random() - .5) * 9400,
+      230 + Math.random() * 195, -6300 + Math.random() * 7600);
   }
   function updateAirPatrol(target, dt, state) {
     const position = target.model.position;
@@ -709,7 +709,7 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
       const roots = [(-bb - Math.sqrt(discriminant)) / (2 * aa), (-bb + Math.sqrt(discriminant)) / (2 * aa)].filter(t => t > 0);
       if (roots.length) intercept = Math.min(...roots);
     }
-    const aim = state.position.clone().addScaledVector(playerMotion, Math.min(intercept, 2));
+    const aim = state.position.clone().addScaledVector(playerMotion, Math.min(intercept, 2) * .75);
     const localAim = target.model.worldToLocal(aim.clone()).sub(gun.mount.position).normalize();
     gun.mount.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), localAim);
     if (target.gunTimer > 0) return;
@@ -720,7 +720,7 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
     const p = projectiles.find(p => p.hostile && !p.object.visible);
     if (!p) return;
     target.gunTimer = .11 + Math.random() * .04;
-    const spread = distance * .004;
+    const spread = Math.max(14, distance * .05);
     aim.add(new THREE.Vector3((Math.random() - .5) * spread, (Math.random() - .5) * spread, (Math.random() - .5) * spread));
     p.velocity.copy(aim).sub(origin).normalize().multiplyScalar(bulletSpeed);
     p.object.position.copy(origin).addScaledVector(p.velocity, 2 / bulletSpeed);
@@ -943,10 +943,39 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
     }
     missiles.forEach((model, i) => { model.visible = i < state.missiles; });
   }
+  // Cada rodada sorteia posições livres e verifica todo o trajeto dos veículos.
+  function randomizeGroundSpawns() {
+    const placed = [];
+    for (const target of groundTargets) {
+      const extent = target.moving ? 150 : 0;
+      let x, z, yaw, valid;
+      do {
+        x = -5100 + Math.random() * 7900;
+        z = -5600 + Math.random() * 6800;
+        yaw = Math.random() * Math.PI * 2;
+        valid = placed.every(other => Math.hypot(x - other.x, z - other.z) > extent + other.extent + 35);
+        for (let step = -extent; valid && step <= extent; step += 25) {
+          const px = x - Math.sin(yaw) * step, pz = z - Math.cos(yaw) * step;
+          valid = desert.bases.every(base => {
+            const local = desert.localAt({ x: px, z: pz }, base);
+            return Math.abs(local.x) > 200 || Math.abs(local.z) > base.length / 2 + 200;
+          });
+          for (const dx of [-18, 0, 18]) for (const dz of [-18, 0, 18]) {
+            if (desert.hitsStructure({ x: px + dx, y: 0, z: pz + dz })) valid = false;
+          }
+        }
+      } while (!valid);
+      target.origin.set(x, desert.heightAt(x, z), z);
+      target.yaw = yaw;
+      target.phase = Math.random() * 100;
+      placed.push({ x, z, extent });
+    }
+  }
   function reset(mission = 'ground') {
     destroyed = 0; shotTimer = missileTimer = lockTime = 0; lockTarget = null;
     playerPositionReady = false; hitNoticeTime = -10;
     targets.splice(0, targets.length, ...(mission === 'air' ? [...airTargets, ...bombers] : groundTargets));
+    if (mission === 'ground') randomizeGroundSpawns();
     for (const target of [...groundTargets, ...airTargets, ...bombers]) {
       const active = targets.includes(target);
       target.model.visible = active;
@@ -966,11 +995,19 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
             prop.userData.blur.visible = true;
           }
         } else {
+          target.origin.set(-4300 + Math.random() * 6200, 230 + Math.random() * 195,
+            -5400 + Math.random() * 6200);
+          target.yaw = Math.random() * Math.PI * 2;
+          target.model.rotation.y = target.yaw;
           target.routeIndex = 0; target.evading = false;
           nextAirWaypoint(target);
         }
       }
       target.model.position.copy(target.origin); target.marker.visible = true;
+      if (target.shadow) {
+        target.shadow.position.set(target.origin.x, target.origin.y + .06, target.origin.z);
+        target.shadow.rotation.y = target.yaw;
+      }
       target.model.traverse(object => {
         if (object.isMesh && object.material === materials.black && object.userData.originalMaterial) object.material = object.userData.originalMaterial;
       });

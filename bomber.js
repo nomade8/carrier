@@ -129,14 +129,30 @@ export function createB17(helpers, number) {
 
 // Cada circuito sorteia trechos sobre as duas pistas e as pirâmides dentro de um setor.
 export function resetBomberPatrol(target) {
-  const anchors = [[0, 600], [0, -750], [-1600, -3250], [-3400, -4200],
-    [-4300, -5000], [-4500, -1800], [-2200, 700], [650, 1000]];
-  const points = anchors.map(([x, z]) => new THREE.Vector3(
-    x + (Math.random() - .5) * 500, 360 + target.phase * 65 + Math.random() * 65, z + (Math.random() - .5) * 500));
-  target.curve = new THREE.CatmullRomCurve3(points, true, 'centripetal');
+  // Circuitos ovais largos evitam cotovelos e mantêm curvas adequadas a um bombardeiro.
+  const centerX = -1700 + (Math.random() - .5) * 350;
+  const centerZ = -2100 + (Math.random() - .5) * 350;
+  const major = 3350 + Math.random() * 200, minor = 2750 + Math.random() * 200;
+  const angle = .89 + (Math.random() - .5) * .12;
+  const altitude = 360 + target.phase * 65 + Math.random() * 45;
+  class BomberCircuit extends THREE.Curve {
+    getPoint(t, point = new THREE.Vector3()) {
+      const phase = t * Math.PI * 2;
+      const x = Math.cos(phase) * major, z = Math.sin(phase) * minor;
+      return point.set(centerX + x * Math.cos(angle) - z * Math.sin(angle),
+        altitude + Math.sin(phase) * 25, centerZ + x * Math.sin(angle) + z * Math.cos(angle));
+    }
+    getTangent(t, tangent = new THREE.Vector3()) {
+      const phase = t * Math.PI * 2;
+      const x = -Math.sin(phase) * major, z = Math.cos(phase) * minor;
+      return tangent.set(x * Math.cos(angle) - z * Math.sin(angle),
+        Math.cos(phase) * 25, x * Math.sin(angle) + z * Math.cos(angle)).normalize();
+    }
+  }
+  target.curve = new BomberCircuit();
   target.curve.arcLengthDivisions = 1200;
   target.routeLength = target.curve.getLength();
-  target.routeDistance = target.phase / 3 * target.routeLength;
+  target.routeDistance = Math.random() * target.routeLength;
   target.speed = 94 + target.phase * 5;
   target.gunTimer = 1 + target.phase;
   target.burstClock = target.phase;
@@ -152,14 +168,6 @@ export function updateBomberPatrol(target, dt) {
   target.routeDistance += target.speed * dt;
   if (target.routeDistance >= target.routeLength) {
     target.routeDistance -= target.routeLength;
-    // Novos pontos a cada volta preservam a posição e a tangente na emenda.
-    for (const i of [2, 3, 4, 5]) {
-      const [x, z] = [[-1600, -3250], [-3400, -4200], [-4300, -5000], [-4500, -1800]][i - 2];
-      target.curve.points[i].set(x + (Math.random() - .5) * 500,
-        360 + target.phase * 65 + Math.random() * 65, z + (Math.random() - .5) * 500);
-    }
-    target.curve.updateArcLengths();
-    target.routeLength = target.curve.getLength();
   }
   const progress = target.routeDistance / target.routeLength;
   target.model.position.copy(target.curve.getPointAt(progress));
