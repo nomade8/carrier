@@ -267,6 +267,8 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
   const groundTargets = [], airTargets = [], bombers = [];
   // Escala ampliada dos veículos para melhor leitura visual e mira em voo.
   const vehicleScale = 2.3;
+  // Fator de tamanho dos Spitfires inimigos: 1 é o original, 2 é o dobro.
+  const enemyAircraftScale = 2;
   const smokeTex = makeCanvasTex(128, 128, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
     const lobes = [
@@ -369,12 +371,13 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
   // Os caças seguem patrulhas independentes sobre o deserto.
   for (let i = 0; i < 6; i++) {
     const model = createEnemyAircraft();
+    model.scale.setScalar(enemyAircraftScale);
     const origin = new THREE.Vector3(i < 3 ? 300 : -1700, 220 + (i % 3) * 85, i < 3 ? -450 : -2200);
     model.position.copy(origin);
     scene.add(model);
     const marker = makeGlowSprite(0xff5c35, 4, model, 0, 3, 0);
     marker.material.opacity = .7;
-    airTargets.push({ model, marker, air: true, health: 90, maxHealth: 90, alive: true, origin, yaw: i * Math.PI / 3, phase: i, radius: 7, center: new THREE.Vector3(), smolder: 0, smolderAccum: 0, velocity: new THREE.Vector3(), impacted: false, waypoint: new THREE.Vector3(), routeIndex: 0, evading: false });
+    airTargets.push({ model, marker, air: true, health: 90, maxHealth: 90, alive: true, origin, yaw: i * Math.PI / 3, phase: i, radius: 7 * enemyAircraftScale, center: new THREE.Vector3(), smolder: 0, smolderAccum: 0, velocity: new THREE.Vector3(), impacted: false, waypoint: new THREE.Vector3(), routeIndex: 0, evading: false });
   }
   function nextAirWaypoint(target) {
     target.routeIndex++;
@@ -980,7 +983,8 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
       const active = targets.includes(target);
       target.model.visible = active;
       if (target.shadow) target.shadow.visible = active;
-      target.alive = true; target.health = target.maxHealth; target.model.scale.setScalar(target.air ? 1 : vehicleScale);
+      target.alive = true; target.health = target.maxHealth;
+      target.model.scale.setScalar(target.air ? (target.bomber ? 1 : enemyAircraftScale) : vehicleScale);
       target.model.rotation.set(0, target.yaw, 0);
       target.smolder = 0; target.smolderAccum = 0; target.impacted = false;
       if (target.velocity) target.velocity.set(0, 0, 0);
