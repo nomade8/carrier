@@ -12,8 +12,8 @@ const lerp = THREE.MathUtils.lerp;
 
 // Parâmetros de voo e escala do mundo
 const WORLD_SPEED = 1.5;
-const TURN_ASSIST = 2.95;
-const SLIP_DAMPING = 1.25;
+const TURN_ASSIST = 3.95;
+const SLIP_DAMPING = 10.25;
 const MAX_BANK = THREE.MathUtils.degToRad(58);
 const worldUp = new THREE.Vector3(0, 1, 0);
 const SERVICE_DURATION = 5;
