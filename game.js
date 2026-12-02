@@ -12,14 +12,15 @@ const lerp = THREE.MathUtils.lerp;
 
 // Parâmetros de voo e escala do mundo
 const WORLD_SPEED = 1.5;
-const TURN_ASSIST = 3.95;
-const SLIP_DAMPING = 3.25;
+const TURN_ASSIST = 2.95;
+const SLIP_DAMPING = 1.25;
 const MAX_BANK = THREE.MathUtils.degToRad(58);
 const worldUp = new THREE.Vector3(0, 1, 0);
+const SERVICE_DURATION = 5;
 
 // Cena, névoa atmosférica e renderizador
 const scene = new THREE.Scene();
-const FOG_COLOR = 0xd9bd8c;
+const FOG_COLOR = 0xdccfae;
 scene.fog = new THREE.FogExp2(FOG_COLOR, 0.000095);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
@@ -28,16 +29,16 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = .98;
+renderer.toneMappingExposure = .92;
 $('scene').appendChild(renderer.domElement);
 
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 30000);
 
 // Luz quente e névoa de areia sobre o deserto egípcio.
-const hemiLight = new THREE.HemisphereLight(0xe9efff, 0x897c68, 1.12);
+const hemiLight = new THREE.HemisphereLight(0xdfe8f5, 0x8d8271, .78);
 scene.add(hemiLight);
 
-const sun = new THREE.DirectionalLight(0xffedda, 2.65);
+const sun = new THREE.DirectionalLight(0xffe6cf, 1.75);
 const SUN_OFFSET = new THREE.Vector3(-760, 560, -1100);
 sun.position.copy(SUN_OFFSET);
 sun.castShadow = true;
@@ -50,10 +51,10 @@ const sunDir = SUN_OFFSET.clone().normalize();
 const sky = new Sky();
 sky.scale.setScalar(26000);
 const skyUniforms = sky.material.uniforms;
-skyUniforms.turbidity.value = 6;
-skyUniforms.rayleigh.value = 1.6;
-skyUniforms.mieCoefficient.value = 0.0045;
-skyUniforms.mieDirectionalG.value = 0.84;
+skyUniforms.turbidity.value = 8;
+skyUniforms.rayleigh.value = 1.15;
+skyUniforms.mieCoefficient.value = 0.007;
+skyUniforms.mieDirectionalG.value = 0.87;
 skyUniforms.sunPosition.value.copy(sunDir);
 scene.add(sky);
 
@@ -782,11 +783,11 @@ function createEnemyAircraft() {
   model.userData.propellerIndex = model.children.indexOf(clonedPropeller);
   const enemyCamo = materials.camo.clone();
   enemyCamo.map = null;
-  enemyCamo.color.setHex(0x8b5145);
+  enemyCamo.color.setHex(0x7a0f0a);
   const enemyOlive = materials.olive.clone();
-  enemyOlive.color.setHex(0x684039);
+  enemyOlive.color.setHex(0x570709);
   const enemyUnderside = materials.underside.clone();
-  enemyUnderside.color.setHex(0x9a897b);
+  enemyUnderside.color.setHex(0xc43b30);
   model.traverse(object => {
     if (object.material === materials.camo) object.material = enemyCamo;
     else if (object.material === materials.olive) object.material = enemyOlive;
@@ -1286,10 +1287,10 @@ function simulate(dt) {
     if (speedNext < .8 && state.throttle < .12) {
       state.velocity.set(0, 0, 0);
       if (!state.serviced) {
-        if (state.serviceTime === 0) notify('REPAIRING, REFUELING AND REARMING · WAIT 8 s');
+        if (state.serviceTime === 0) notify(`REPAIRING, REFUELING AND REARMING · WAIT ${SERVICE_DURATION} s`);
         state.serviceTime += dt;
-        state.fuel = Math.min(100, state.fuel + dt * 13);
-        if (state.serviceTime >= 8) {
+        state.fuel = Math.min(100, state.fuel + dt * 100 / SERVICE_DURATION);
+        if (state.serviceTime >= SERVICE_DURATION) {
           state.fuel = 100; state.health = 100; state.missiles = 6; state.serviced = true; state.landed = true;
           notify('READY · Q/E OR A/D TO TURN · SHIFT + S TO TAKE OFF');
         }
@@ -1570,7 +1571,7 @@ function updateHUD() {
   $('base-name').textContent = base.name;
   let guide = `${base.name} · NEAREST BASE`;
   if (state.grounded) guide = state.serviced ? 'Q/E OR A/D TO TURN · SHIFT + S TO TAKE OFF'
-    : state.serviceTime > 0 ? `REFUELING · ${Math.min(100, Math.round(state.serviceTime / 8 * 100))}%`
+    : state.serviceTime > 0 ? `REFUELING · ${Math.min(100, Math.round(state.serviceTime / SERVICE_DURATION * 100))}%`
       : 'B TO STOP · CTRL UNTIL THROTTLE < 12%';
   else if (state.gear && distance < 3000) {
     const targetY = 2 + Math.max(0, Math.abs(rel.z) - base.length / 2 + 200) * .065;

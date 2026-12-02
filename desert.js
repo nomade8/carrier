@@ -388,35 +388,52 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
     const position = target.model.position;
     if (position.distanceTo(target.waypoint) < 400) nextAirWaypoint(target);
     const distance = position.distanceTo(state.position);
-    target.evading = distance < (target.evading ? 1400 : 900);
+    const active = target.behavior === 'active';
+    const evasive = target.behavior === 'evasive';
+    const pass = active && distance < 2400 && !state.grounded && !state.shotDown
+      && (state.time + target.maneuverOffset) % 14 < 6 && distance > 350;
+    target.evading = !pass && distance < (target.evading ? 1300 : evasive ? 1100 : 700);
     let dx = target.waypoint.x - position.x, dz = target.waypoint.z - position.z;
     let altitude = target.waypoint.y;
-    // À curta distância o piloto se afasta do jogador e alterna subida e descida.
-    if (target.evading) {
+    // Dois caças fazem aproximações curtas, enquanto os demais alternam patrulha e evasão.
+    if (pass) {
+      dx = state.position.x - position.x;
+      dz = state.position.z - position.z;
+      const lead = Math.min(distance / 125, 2);
+      dx += state.velocity.x * lead;
+      dz += state.velocity.z * lead;
+      altitude = state.position.y + 65;
+    } else if (target.evading) {
       dx = position.x - state.position.x;
       dz = position.z - state.position.z;
-      const escapeAngle = Math.atan2(-dx, -dz) + Math.sin(state.time * .65 + target.phase) * .5;
+      const escapeAngle = Math.atan2(-dx, -dz) + Math.sin(state.time * 1.15 + target.maneuverOffset) * .65;
       dx = -Math.sin(escapeAngle);
       dz = -Math.cos(escapeAngle);
-      altitude = position.y + (target.phase % 2 ? -70 : 100);
+      altitude = position.y + Math.sin(state.time * .7 + target.maneuverOffset) * 95;
+    }
+    if (Math.abs(position.x) > 5000 || position.z < -6600 || position.z > 1500) {
+      dx = -1700 - position.x;
+      dz = -2500 - position.z;
+      altitude = 330;
     }
     const desiredYaw = Math.atan2(-dx, -dz);
     const yawError = Math.atan2(Math.sin(desiredYaw - target.model.rotation.y), Math.cos(desiredYaw - target.model.rotation.y));
-    const yawRate = THREE.MathUtils.clamp(yawError * .65, target.evading ? -.3 : -.2, target.evading ? .3 : .2);
+    const maxTurn = pass || target.evading ? .4 : .29;
+    const yawRate = THREE.MathUtils.clamp(yawError * 1.05, -maxTurn, maxTurn);
     const yaw = target.model.rotation.y + yawRate * dt;
-    const cruiseSpeed = 90 + target.phase * 5;
-    const desiredSpeed = cruiseSpeed * (target.evading ? 1.2 : 1);
+    const cruiseSpeed = 112 + target.phase * 3;
+    const desiredSpeed = cruiseSpeed * (pass || target.evading ? 1.12 : 1);
     const currentSpeed = Math.hypot(target.velocity.x, target.velocity.z) || cruiseSpeed;
-    const speed = THREE.MathUtils.lerp(currentSpeed, desiredSpeed, 1 - Math.exp(-dt));
+    const speed = THREE.MathUtils.lerp(currentSpeed, desiredSpeed, 1 - Math.exp(-dt * 1.8));
     const vx = -Math.sin(yaw) * speed, vz = -Math.cos(yaw) * speed;
     altitude = Math.max(altitude, desert.heightAt(position.x + vx * 2, position.z + vz * 2) + 140);
-    const climb = THREE.MathUtils.clamp((altitude - position.y) * .12, -14, 18);
-    target.velocity.set(vx, THREE.MathUtils.lerp(target.velocity.y, climb, 1 - Math.exp(-dt * 1.5)), vz);
+    const climb = THREE.MathUtils.clamp((altitude - position.y) * .22, -23, 26);
+    target.velocity.set(vx, THREE.MathUtils.lerp(target.velocity.y, climb, 1 - Math.exp(-dt * 2.5)), vz);
     position.addScaledVector(target.velocity, dt);
     // As asas inclinam proporcionalmente à curva e voltam ao nível nos trechos retos.
     const bank = THREE.MathUtils.clamp(Math.atan(speed * yawRate / 9.8), -.95, .95);
     target.model.rotation.set(Math.atan2(target.velocity.y, speed), yaw,
-      THREE.MathUtils.lerp(target.model.rotation.z, bank, 1 - Math.exp(-dt * 3)), 'YXZ');
+      THREE.MathUtils.lerp(target.model.rotation.z, bank, 1 - Math.exp(-dt * 5)), 'YXZ');
   }
   for (let i = 0; i < 3; i++) {
     const model = createB17(helpers, i + 1);
@@ -979,6 +996,11 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
     playerPositionReady = false; hitNoticeTime = -10;
     targets.splice(0, targets.length, ...(mission === 'air' ? [...airTargets, ...bombers] : groundTargets));
     if (mission === 'ground') randomizeGroundSpawns();
+    const behaviors = ['active', 'active', 'evasive', 'evasive', 'patrol', 'patrol'];
+    for (let i = behaviors.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [behaviors[i], behaviors[j]] = [behaviors[j], behaviors[i]];
+    }
     for (const target of [...groundTargets, ...airTargets, ...bombers]) {
       const active = targets.includes(target);
       target.model.visible = active;
@@ -999,6 +1021,8 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
             prop.userData.blur.visible = true;
           }
         } else {
+          target.behavior = behaviors[airTargets.indexOf(target)];
+          target.maneuverOffset = Math.random() * 14;
           target.origin.set(-4300 + Math.random() * 6200, 230 + Math.random() * 195,
             -5400 + Math.random() * 6200);
           target.yaw = Math.random() * Math.PI * 2;
