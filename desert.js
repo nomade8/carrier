@@ -384,32 +384,78 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
     target.waypoint.set((Math.random() - .5) * 9400,
       230 + Math.random() * 195, -6300 + Math.random() * 7600);
   }
+  let escortAlertUntil = 0;
+  let combatTime = 0;
+  // Distância em que o caça passa a tratar o jogador como ameaça a revidar.
+  const THREAT_RANGE = 1200;
+  function breakFighter(target, state, evade = false) {
+    const position = target.model.position;
+    const yaw = target.model.rotation.y;
+    const side = Math.random() < .5 ? -1 : 1;
+    target.flightMode = evade ? 'evade' : 'break';
+    target.modeUntil = state.time + (evade ? 6 : 8);
+    target.attackReadyAt = target.modeUntil + 8 + Math.random() * 8;
+    target.waypoint.copy(position).add(new THREE.Vector3(
+      Math.cos(yaw) * side * 1400 - Math.sin(yaw) * 900,
+      side > 0 ? 110 : -70,
+      -Math.sin(yaw) * side * 1400 - Math.cos(yaw) * 900));
+    target.waypoint.x = THREE.MathUtils.clamp(target.waypoint.x, -4500, 4500);
+    target.waypoint.z = THREE.MathUtils.clamp(target.waypoint.z, -6100, 1000);
+    target.waypoint.y = Math.max(220, target.waypoint.y);
+  }
   function updateAirPatrol(target, dt, state) {
     const position = target.model.position;
-    if (position.distanceTo(target.waypoint) < 400) nextAirWaypoint(target);
     const distance = position.distanceTo(state.position);
-    const active = target.behavior === 'active';
-    const evasive = target.behavior === 'evasive';
-    const pass = active && distance < 2400 && !state.grounded && !state.shotDown
-      && (state.time + target.maneuverOffset) % 14 < 6 && distance > 350;
-    target.evading = !pass && distance < (target.evading ? 1300 : evasive ? 1100 : 700);
+    const playerActive = !state.grounded && !state.shotDown && !state.crashed;
+    const toFighter = position.clone().sub(state.position).normalize();
+    const playerForward = new THREE.Vector3(0, 0, -1).applyQuaternion(state.quaternion);
+    const threatened = playerActive && distance < 1000 && toFighter.dot(playerForward) > .92;
+    // O jogador vira alvo quando se aproxima ou quando já atingiu este caça.
+    const retaliate = playerActive && (distance < THREAT_RANGE || state.time < target.retaliateUntil);
+    if (!target.escort?.alive) target.escort = bombers.find(bomber => bomber.alive) || null;
+    if (target.flightMode === 'attack') {
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(target.model.quaternion);
+      const playerBehind = toFighter.clone().negate().dot(forward) < -.15;
+      if (!playerActive || distance < 320 || state.time >= target.modeUntil
+        || (playerBehind && state.time > target.attackStartedAt + 3)) breakFighter(target, state);
+    } else if (target.flightMode === 'evade' || target.flightMode === 'break') {
+      if (state.time >= target.modeUntil) {
+        target.flightMode = 'escort';
+        target.nextEscortWaypoint = 0;
+      }
+    } else if ((threatened || state.time < target.hitEvadeUntil) && state.time >= target.evadeReadyAt) {
+      breakFighter(target, state, true);
+      target.evadeReadyAt = state.time + 12;
+    } else if (playerActive
+      && (retaliate || (state.time >= target.attackReadyAt && (state.time < escortAlertUntil || target.behavior === 'active')))
+      && distance > 450
+      && distance < (retaliate || state.time < escortAlertUntil ? 3500 : 1800)
+      && airTargets.filter(fighter => fighter.alive && fighter.flightMode === 'attack').length < 2) {
+      target.flightMode = 'attack';
+      target.attackStartedAt = state.time;
+      target.modeUntil = state.time + 8;
+    }
+    const pass = target.flightMode === 'attack';
+    target.evading = target.flightMode === 'evade' || target.flightMode === 'break';
+    // A escolta mantém rotas estáveis; cada evasão escolhe um lado até terminar a manobra.
+    if (!pass && !target.evading && target.escort) {
+      if (state.time >= target.nextEscortWaypoint || position.distanceTo(target.waypoint) < 300) {
+        const escort = target.escort;
+        const offset = new THREE.Vector3(target.escortSide * 450, 70 + target.phase * 12, 300)
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), escort.model.rotation.y);
+        target.waypoint.copy(escort.model.position).addScaledVector(escort.velocity, 4).add(offset);
+        target.nextEscortWaypoint = state.time + 8;
+      }
+    } else if (!pass && !target.evading && position.distanceTo(target.waypoint) < 400) nextAirWaypoint(target);
     let dx = target.waypoint.x - position.x, dz = target.waypoint.z - position.z;
     let altitude = target.waypoint.y;
-    // Dois caças fazem aproximações curtas, enquanto os demais alternam patrulha e evasão.
     if (pass) {
       dx = state.position.x - position.x;
       dz = state.position.z - position.z;
-      const lead = Math.min(distance / 125, 2);
-      dx += state.velocity.x * lead;
-      dz += state.velocity.z * lead;
-      altitude = state.position.y + 65;
-    } else if (target.evading) {
-      dx = position.x - state.position.x;
-      dz = position.z - state.position.z;
-      const escapeAngle = Math.atan2(-dx, -dz) + Math.sin(state.time * 1.15 + target.maneuverOffset) * .65;
-      dx = -Math.sin(escapeAngle);
-      dz = -Math.cos(escapeAngle);
-      altitude = position.y + Math.sin(state.time * .7 + target.maneuverOffset) * 95;
+      const lead = Math.min(distance / 720, .7);
+      dx += state.velocity.x * lead * 1.5;
+      dz += state.velocity.z * lead * 1.5;
+      altitude = state.position.y + state.velocity.y * lead;
     }
     if (Math.abs(position.x) > 5000 || position.z < -6600 || position.z > 1500) {
       dx = -1700 - position.x;
@@ -418,7 +464,7 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
     }
     const desiredYaw = Math.atan2(-dx, -dz);
     const yawError = Math.atan2(Math.sin(desiredYaw - target.model.rotation.y), Math.cos(desiredYaw - target.model.rotation.y));
-    const maxTurn = pass || target.evading ? .4 : .29;
+    const maxTurn = target.evading ? .5 : pass ? .42 : .29;
     const yawRate = THREE.MathUtils.clamp(yawError * 1.05, -maxTurn, maxTurn);
     const yaw = target.model.rotation.y + yawRate * dt;
     const cruiseSpeed = 112 + target.phase * 3;
@@ -602,6 +648,8 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
   }
   function damage(target, amount, listenerPos) {
     if (!target.alive) return;
+    if (target.bomber) escortAlertUntil = combatTime + 20;
+    else if (target.air) { target.hitEvadeUntil = combatTime + 4; target.retaliateUntil = combatTime + 22; }
     target.health -= amount;
     effect(target.center, 5.5, .2, 0xffd26b);
     if (target.health > 0) return;
@@ -750,13 +798,13 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
     gun.flash.visible = true;
     if (audio && distance < 650) audio.playGun(localPlayer.x < 0 ? -1 : 1, false);
   }
-  // Apenas dois caças disparam rajadas curtas quando o jogador cruza a frente deles.
+  // As escoltas atiram somente durante passagens de ataque, sem rajadas nas evasões.
   function fireFighter(target, dt, state) {
     if (!target.armed) return;
     target.gunTimer = Math.max(0, target.gunTimer - dt);
     target.burstClock = (target.burstClock + dt) % 3.5;
-    if (!target.alive || state.grounded || state.crashed || state.shotDown || state.paused
-      || target.burstClock > .65 || target.gunTimer > 0) return;
+    if (!target.alive || target.flightMode !== 'attack' || state.grounded || state.crashed || state.shotDown || state.paused
+      || target.burstClock > 1.25 || target.gunTimer > 0) return;
     const relative = state.position.clone().sub(target.model.position);
     const distance = relative.length();
     if (distance < 40 || distance > 950) return;
@@ -786,6 +834,15 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
     target.gunTimer = .16 + Math.random() * .05;
   }
   function update(dt, state, firing) {
+    combatTime = state.time;
+    if (firing && !state.grounded && !state.shotDown && !state.crashed) {
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(state.quaternion);
+      for (const bomber of bombers) {
+        if (!bomber.alive || !targets.includes(bomber)) continue;
+        const toBomber = bomber.model.position.clone().sub(state.position);
+        if (toBomber.length() < 1800 && toBomber.normalize().dot(forward) > .94) escortAlertUntil = state.time + 10;
+      }
+    }
     if (playerPositionReady) playerMotion.copy(state.position).sub(lastPlayerPosition).divideScalar(dt);
     else playerMotion.copy(state.velocity).multiplyScalar(1.5);
     lastPlayerPosition.copy(state.position); playerPositionReady = true;
@@ -1031,6 +1088,7 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
   }
   function reset(mission = 'ground') {
     destroyed = 0; shotTimer = missileTimer = lockTime = 0; lockTarget = null;
+    escortAlertUntil = combatTime = 0;
     playerPositionReady = false; hitNoticeTime = -10;
     targets.splice(0, targets.length, ...(mission === 'air' ? [...airTargets, ...bombers] : groundTargets));
     if (mission === 'ground') randomizeGroundSpawns();
@@ -1038,11 +1096,6 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
     for (let i = behaviors.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [behaviors[i], behaviors[j]] = [behaviors[j], behaviors[i]];
-    }
-    const shooters = [...airTargets];
-    for (let i = shooters.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [shooters[i], shooters[j]] = [shooters[j], shooters[i]];
     }
     for (const target of [...groundTargets, ...airTargets, ...bombers]) {
       const active = targets.includes(target);
@@ -1064,9 +1117,15 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
             prop.userData.blur.visible = true;
           }
         } else {
-          target.armed = active && shooters.indexOf(target) < 2;
+          target.armed = active;
+          target.flightMode = 'escort';
+          target.escort = bombers[Math.floor(airTargets.indexOf(target) / 2)];
+          target.escortSide = airTargets.indexOf(target) % 2 ? 1 : -1;
+          target.nextEscortWaypoint = 0;
+          target.modeUntil = target.hitEvadeUntil = target.evadeReadyAt = target.retaliateUntil = 0;
+          target.attackReadyAt = 3 + Math.random() * 8;
           target.gunTimer = .5 + Math.random();
-          target.burstClock = Math.random() * 3.5;
+          target.burstClock = Math.random() * 2.5;
           target.gunSide = Math.random() < .5 ? -1 : 1;
           target.behavior = behaviors[airTargets.indexOf(target)];
           target.maneuverOffset = Math.random() * 14;
