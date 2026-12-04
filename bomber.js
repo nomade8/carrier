@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // O B-17 mantém envergadura de 31,6 m e quatro motores radiais independentes.
 export function createB17(helpers, number) {
-  const { mesh, box, rod, mat, makeCanvasTex, makeGlowSprite } = helpers;
+  const { mesh, box, rod, mat, makeGlowSprite } = helpers;
   const model = new THREE.Group();
   const olive = mat(0x596044, .78, .22), silver = mat(0x9b9e91, .6, .4);
   const dark = mat(0x252825, .7, .45), yellow = mat(0xe4b93d, .65, .15);
@@ -91,22 +91,7 @@ export function createB17(helpers, number) {
     prop.userData.smokeAccum = 0;
     prop.userData.blur = blur;
   }
-  const insignia = makeCanvasTex(128, 128, ctx => {
-    ctx.fillStyle = '#172d43'; ctx.beginPath(); ctx.arc(64, 64, 60, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#eee9d7'; ctx.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const angle = -Math.PI / 2 + i * Math.PI / 5, radius = i % 2 ? 24 : 54;
-      const x = 64 + Math.cos(angle) * radius, y = 64 + Math.sin(angle) * radius;
-      if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-    }
-    ctx.closePath(); ctx.fill();
-  });
-  const marking = new THREE.MeshBasicMaterial({ map: insignia, transparent: true, side: THREE.DoubleSide, depthWrite: false });
   for (const side of [-1, 1]) {
-    const star = mesh(new THREE.PlaneGeometry(1.7, 1.7), marking, model, side * 1.3, .15, 4.3);
-    star.rotation.y = side * Math.PI / 2;
-    const wingStar = mesh(new THREE.PlaneGeometry(3, 3), marking, model, side * 12, .08, -.05);
-    wingStar.rotation.x = -Math.PI / 2;
     box(model, side * .91, .3, 5.5, .04, 1, .22, yellow);
   }
   const guns = [];
