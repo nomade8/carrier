@@ -1246,7 +1246,7 @@ function simulate(dt) {
   const rollRateCmd = rollInput * 1 * clamp(aeroAuthority + .2, .3, 1.45);
   const bankLimitTorque = Math.abs(bank) > MAX_BANK ? -Math.sign(bank) * (Math.abs(bank) - MAX_BANK) * 6.5 : 0;
   const dihedralRestore = Math.abs(rollInput) < .06 ? -bank * (Math.abs(bank) < .35 ? .55 : .18) : 0;
-  state.angular.z += ((rollRateCmd + dihedralRestore + bankLimitTorque) * 4.2 - state.angular.z * 6.8 + gust * .0015) * dt;
+  state.angular.z += ((rollRateCmd + dihedralRestore + bankLimitTorque) * 3.2 - state.angular.z * 6.8 + gust * .0015) * dt;
 
   // Estabilidade direcional bem amortecida (sem caça ou gingado lateral)
   state.angular.y += (yawInput * .52 * tailAuthority - beta * 2.6 * aeroAuthority - state.angular.y * 7.2) * dt;
