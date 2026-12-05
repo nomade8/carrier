@@ -903,6 +903,7 @@ function updateSmoke(dt) {
 const state = {
   position: new THREE.Vector3(), velocity: new THREE.Vector3(), quaternion: new THREE.Quaternion(),
   angular: new THREE.Vector3(), throttle: .52, engine: .52, gear: true, gearVisual: 1,
+  engineFailed: false, engineFaultUntil: 0, engineFaultTimer: 3, criticalEngineTime: 0,
   flaps: 1, flapsVisual: 1, camera: 0, paused: true, started: false, crashed: false,
   grounded: false, landed: false, failedLanding: false, shotDown: false, wreckImpacted: false,
   wreckVelocity: new THREE.Vector3(), wreckSmokeAccum: 0, wreckImpactTime: -100,
@@ -935,6 +936,41 @@ function heightAboveGround() {
   return state.grounded ? 0 : Math.max(0, state.position.y - desert.groundAt(state.position));
 }
 
+function repairEngine() {
+  state.engineFailed = false;
+  state.engineFaultUntil = 0;
+  state.engineFaultTimer = 3;
+  state.criticalEngineTime = 0;
+}
+
+// Danos críticos causam cortes de potência e podem inutilizar o motor até o reparo na base.
+function updateEngineDamage(dt) {
+  if (state.engineFailed) return 0;
+  if (state.health >= 35) {
+    repairEngine();
+    return 1;
+  }
+  const severity = clamp((35 - state.health) / 35, 0, 1);
+  if (!state.grounded && state.fuel > 0) {
+    state.criticalEngineTime += dt;
+    state.engineFaultTimer -= dt;
+    if (state.engineFaultTimer <= 0) {
+      state.engineFaultUntil = state.time + 1 + Math.random() * 2;
+      state.engineFaultTimer = 5 + Math.random() * 4;
+      notify('ENGINE SPUTTERING · AIRFRAME CRITICAL · RETURN TO BASE');
+    }
+    const failureRate = (.012 + severity * .035) * (.6 + state.throttle * .4);
+    if (state.criticalEngineTime > 10 && Math.random() < 1 - Math.exp(-failureRate * dt)) {
+      state.engineFailed = true;
+      state.engine = 0;
+      notify('ENGINE FAILURE · GLIDE TO A RUNWAY FOR REPAIRS');
+      return 0;
+    }
+  }
+  if (state.time < state.engineFaultUntil) return .08 + .12 * (.5 + .5 * Math.sin(state.time * 32));
+  return .8 - severity * .3;
+}
+
 function reset() {
   state.position.set(0, 180, 2050);
   state.velocity.set(0, -.15, -95);
@@ -949,6 +985,7 @@ function reset() {
     smokeTime: 0, groundSpeed: 0, groundDeceleration: 0, runway: null, buffet: 0,
     fuel: 100, health: 100, missiles: 6, serviceTime: 0, serviced: false, airspeed: 95, load: 1, time: 0, missionReported: false, objectiveCleared: false
   });
+  repairEngine();
   look.yaw = look.pitch = look.targetYaw = look.targetPitch = 0;
   state.wreckVelocity.set(0, 0, 0);
   for (const [object, material] of playerMaterials) object.material = material;
@@ -1168,7 +1205,8 @@ function simulate(dt) {
     0, 1
   );
   state.fuel = Math.max(0, state.fuel - dt * (.025 + state.engine * .13));
-  state.engine += ((state.fuel > 0 ? state.throttle : 0) - state.engine) * Math.min(dt * 2.5, 1);
+  const enginePowerFactor = updateEngineDamage(dt);
+  state.engine += ((state.fuel > 0 ? state.throttle * enginePowerFactor : 0) - state.engine) * Math.min(dt * 2.5, 1);
 
   up.set(0, 1, 0).applyQuaternion(state.quaternion);
   right.set(1, 0, 0).applyQuaternion(state.quaternion);
@@ -1292,6 +1330,7 @@ function simulate(dt) {
         state.fuel = Math.min(100, state.fuel + dt * 100 / SERVICE_DURATION);
         if (state.serviceTime >= SERVICE_DURATION) {
           state.fuel = 100; state.health = 100; state.missiles = 6; state.serviced = true; state.landed = true;
+          repairEngine();
           notify('READY · Q/E OR A/D TO TURN · SHIFT + S TO TAKE OFF');
         }
       } else state.fuel = 100;
@@ -1404,7 +1443,7 @@ function updateVisuals(dt) {
   rudderPivot.rotation.y = state.control.y * .38;
 
   // Hélice e brilho sutil de escapamento em alta potência
-  propeller.rotation.z += dt * (25 + state.engine * 145);
+  propeller.rotation.z += dt * (state.engine > .01 ? 25 + state.engine * 145 : Math.min(state.airspeed * .15, 12));
   propBlur.visible = state.engine > .08;
   propBlurMat.opacity = clamp(0.28 + state.engine * 0.55, 0.25, 0.82);
   propBlur.rotation.z -= dt * (12 + state.engine * 38);
@@ -1588,6 +1627,8 @@ function updateHUD() {
   let warning = '';
   if (!state.grounded && !state.crashed) {
     if (state.shotDown) warning = 'AIRCRAFT SHOT DOWN';
+    else if (state.engineFailed) warning = 'ENGINE FAILURE · GLIDE TO A RUNWAY';
+    else if (state.time < state.engineFaultUntil) warning = 'ENGINE SPUTTERING · AIRFRAME CRITICAL';
     else if (state.health < 35) warning = 'AIRFRAME CRITICAL · LAND FOR REPAIRS';
     else if (state.fuel <= 0) warning = 'OUT OF FUEL · GLIDE TO A RUNWAY';
     else if (state.alpha > .295 || (state.flaps === 0 && speed <= 185) || (state.flaps > 0 && speed <= 145)) warning = 'STALL · LOWER NOSE AND INCREASE THROTTLE';

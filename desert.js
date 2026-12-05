@@ -369,7 +369,7 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
     groundTargets.push({ model, tank, marker, shadow, moving: i % 2 === 0, health: tank ? 100 : 55, maxHealth: tank ? 100 : 55, alive: true, origin: model.position.clone(), yaw, phase: i, radius: (tank ? 4.6 : 4) * vehicleScale, center: new THREE.Vector3(), smolder: 0, smolderAccum: 0 });
   }
   // Os caças seguem patrulhas independentes sobre o deserto.
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 9; i++) {
     const model = createEnemyAircraft();
     model.scale.setScalar(enemyAircraftScale);
     const origin = new THREE.Vector3(i < 3 ? 300 : -1700, 220 + (i % 3) * 85, i < 3 ? -450 : -2200);

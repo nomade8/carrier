@@ -319,12 +319,13 @@ export function createAudio() {
       return;
     }
 
-    const power = state.fuel > 0 ? clamp(state.engine, 0, 1) : 0;
+    const engineRunning = state.fuel > 0 && !state.engineFailed;
+    const power = engineRunning ? clamp(state.engine, 0, 1) : 0;
     const speedFactor = clamp(state.airspeed / 95, 0, 1.4);
 
     // Rotação e timbre do motor Merlin V12
-    const targetRate = state.fuel > 0 ? 0.58 + power * 1.48 + speedFactor * 0.14 : 0.35 + speedFactor * 0.35;
-    const targetEngGain = state.fuel > 0
+    const targetRate = engineRunning ? 0.58 + power * 1.48 + speedFactor * 0.14 : 0.35 + speedFactor * 0.35;
+    const targetEngGain = state.engineFailed ? 0.0001 : engineRunning
       ? (inCockpit ? 0.22 + power * 0.22 : 0.18 + power * 0.26)
       : 0.04 * speedFactor;
     const targetCutoff = inCockpit
