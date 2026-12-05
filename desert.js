@@ -799,12 +799,16 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
     if (audio && distance < 650) audio.playGun(localPlayer.x < 0 ? -1 : 1, false);
   }
   // As escoltas atiram somente durante passagens de ataque, sem rajadas nas evasões.
+  const fighterBurstCycle = 3.5;
+  const fighterBurstDuration = 2.25;
+  const fighterShotInterval = .075;
+  const fighterShotIntervalVariation = .025;
   function fireFighter(target, dt, state) {
     if (!target.armed) return;
     target.gunTimer = Math.max(0, target.gunTimer - dt);
-    target.burstClock = (target.burstClock + dt) % 3.5;
+    target.burstClock = (target.burstClock + dt) % fighterBurstCycle;
     if (!target.alive || target.flightMode !== 'attack' || state.grounded || state.crashed || state.shotDown || state.paused
-      || target.burstClock > 1.25 || target.gunTimer > 0) return;
+      || target.burstClock > fighterBurstDuration || target.gunTimer > 0) return;
     const relative = state.position.clone().sub(target.model.position);
     const distance = relative.length();
     if (distance < 40 || distance > 950) return;
@@ -831,7 +835,7 @@ export function createCombat(scene, aircraft, desert, helpers, notify, audio, cr
     effect(origin, 1.8 * enemyAircraftScale, .08, 0xffbb65);
     if (audio && distance < 650) audio.playGun(target.gunSide, false);
     target.gunSide *= -1;
-    target.gunTimer = .16 + Math.random() * .05;
+    target.gunTimer = fighterShotInterval + Math.random() * fighterShotIntervalVariation;
   }
   function update(dt, state, firing) {
     combatTime = state.time;
